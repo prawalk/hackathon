@@ -5,3 +5,8 @@ pydantic
 passlib[bcrypt]
 python-jose
 psycopg2-binary
+kindwise-api-client
+httpx
+beautifulsoup4
+python-dotenv
+python-multipart

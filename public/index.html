@@ -155,9 +155,12 @@
                 <label for="valCrop" data-en="Crop" data-ne="बाली">Crop</label>
                 <select id="valCrop">
                   <option value="Tomato">Tomato</option>
+                  <option value="Potato">Potato</option>
+                  <option value="Cauliflower">Cauliflower</option>
+                  <option value="Cabbage">Cabbage</option>
+                  <option value="Onion">Onion</option>
                   <option value="Paddy (Rice)">Paddy (Rice)</option>
                   <option value="Lentils (Pulses)">Lentils (Pulses)</option>
-                  <option value="Potato">Potato</option>
                   <option value="Wheat">Wheat</option>
                   <option value="Maize">Maize</option>
                 </select>
@@ -212,6 +215,33 @@
             </div>
           </div>
         </div>
+
+        <!-- Live Kalimati Vegetable Market Feed -->
+        <div class="card live-bulletin-card">
+          <div class="bulletin-head">
+            <div>
+              <h2 class="card-heading" style="margin-bottom:4px" data-en="Live Nepal Vegetable Market Rates (Kalimati)" data-ne="दैनिक कालीमाटी तरकारी बजार दर">
+                Live Nepal Vegetable Market Rates (Kalimati)
+              </h2>
+              <p class="muted-text" id="kalimatiDateText">Fetching official daily rates...</p>
+            </div>
+            <span id="kalimatiSourceBadge" class="status-pill pill-green">Live Feed</span>
+          </div>
+          <div class="bulletin-table-wrap">
+            <table class="bulletin-table">
+              <thead>
+                <tr>
+                  <th>Commodity</th>
+                  <th>Unit</th>
+                  <th class="num">Min (NPR)</th>
+                  <th class="num">Max (NPR)</th>
+                  <th class="num">Avg (NPR)</th>
+                </tr>
+              </thead>
+              <tbody id="kalimatiLiveBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -238,14 +268,14 @@
                   <option value="Lentils (Pulses)">Lentils (Pulses)</option>
                 </select>
               </div>
-              <span id="mlEngineBadge" class="status-pill pill-neutral">Initializing TensorFlow.js</span>
+              <span id="mlEngineBadge" class="status-pill pill-neutral">Kindwise Crop.health + Canvas</span>
             </div>
 
             <label for="leafPhotoInput" class="upload-dropzone">
               <strong data-en="Upload or Take Photo of Crop Leaf" data-ne="बालीको पातको फोटो अपलोड वा खिच्नुहोस्">
                 Upload or Take Photo of Crop Leaf
               </strong>
-              <span>PNG, JPG or live mobile camera capture</span>
+              <span>PNG, JPG or live mobile camera capture (Analyzed by Kindwise Crop.health API)</span>
               <input type="file" id="leafPhotoInput" accept="image/*" capture="environment" />
             </label>
 
@@ -256,6 +286,7 @@
                 <button type="button" class="btn btn-outline btn-sm" data-sample="chlorosis">Yellowing</button>
                 <button type="button" class="btn btn-outline btn-sm" data-sample="rust">Leaf Rust</button>
                 <button type="button" class="btn btn-outline btn-sm" data-sample="healthy">Healthy Leaf</button>
+                <button type="button" id="analyzeLeafBtn" class="btn btn-emerald btn-sm">Analyze Crop Photo</button>
               </div>
             </div>
 
@@ -264,16 +295,17 @@
               <div class="doctor-diagnosis-body">
                 <div class="diag-head">
                   <div>
-                    <span class="price-kicker">DIAGNOSTIC RESULT</span>
+                    <span class="price-kicker" id="aiProviderTag">DIAGNOSTIC RESULT</span>
                     <h2 id="aiConditionTitle">Ready for Analysis</h2>
                   </div>
                   <span id="aiConfidenceBadge" class="status-pill pill-green">—</span>
                 </div>
-                <p class="muted-text" id="aiSeverityText">Upload a leaf photo or select a sample above to begin.</p>
+                <p class="muted-text" id="aiSeverityText">Upload a leaf photo or click Analyze Crop Photo to run Kindwise AI diagnosis.</p>
                 <div class="treatment-steps">
                   <h4>Step-by-Step Treatment Protocol</h4>
                   <ol id="aiTreatmentList"></ol>
                 </div>
+                <div id="aiSimilarImages" class="similar-images-row hidden"></div>
               </div>
             </div>
           </div>

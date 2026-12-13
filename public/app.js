@@ -117,13 +117,25 @@
   ];
 
   const FALLBACK_MARKET_BASE = {
-    Tomato: { modal: 72, bestHub: 'Kalimati' },
+    Tomato: { modal: 65, bestHub: 'Kalimati' },
+    Potato: { modal: 43, bestHub: 'Kalimati' },
+    Cauliflower: { modal: 45, bestHub: 'Kalimati' },
+    Cabbage: { modal: 20, bestHub: 'Kalimati' },
+    Onion: { modal: 60, bestHub: 'Kalimati' },
     'Paddy (Rice)': { modal: 43, bestHub: 'Biratnagar' },
     'Lentils (Pulses)': { modal: 136, bestHub: 'Kalimati' },
-    Potato: { modal: 49, bestHub: 'Pokhara' },
     Wheat: { modal: 41, bestHub: 'Jhapa' },
     Maize: { modal: 37, bestHub: 'Chitwan' },
   };
+
+  const FALLBACK_KALIMATI_LIVE = [
+    { commodity: 'Tomato Big(Indian)', unit: 'KG', min_npr: 60, max_npr: 70, avg_npr: 65 },
+    { commodity: 'Tomato Small(Tunnel)', unit: 'KG', min_npr: 28, max_npr: 45, avg_npr: 36.5 },
+    { commodity: 'Potato Red(Long)', unit: 'KG', min_npr: 40, max_npr: 45, avg_npr: 42.5 },
+    { commodity: 'Cauli Local', unit: 'KG', min_npr: 40, max_npr: 50, avg_npr: 45 },
+    { commodity: 'Cabbage(Local)', unit: 'KG', min_npr: 15, max_npr: 25, avg_npr: 20 },
+    { commodity: 'Onion Dry (Indian)', unit: 'KG', min_npr: 58, max_npr: 62, avg_npr: 60 },
+  ];
 
   const FALLBACK_LOGISTICS = {
     Chitwan: {
@@ -645,6 +657,9 @@
     let totalNpr;
     let bestHubName;
     let trend;
+    let kalimatiItems = FALLBACK_KALIMATI_LIVE;
+    let kalimatiDate = '2026-12-13';
+    let kalimatiSource = 'Offline Reference Rates';
 
     try {
       const data = await apiFetch(
@@ -656,6 +671,11 @@
       totalNpr = data.valuation.estimated_total_npr;
       bestHubName = data.valuation.best_hub.hub + ' (' + formatNPR(data.valuation.best_hub.net_profit_npr) + ')';
       trend = data.valuation.trend_7day;
+      if (Array.isArray(data.kalimati_live) && data.kalimati_live.length) {
+        kalimatiItems = data.kalimati_live;
+      }
+      kalimatiDate = data.kalimati_date || kalimatiDate;
+      kalimatiSource = data.kalimati_source || kalimatiSource;
     } catch (_err) {
       const ref = FALLBACK_MARKET_BASE[crop] || { modal: 48, bestHub: 'Kalimati' };
       pricePerKg = Number((ref.modal * 1.05).toFixed(1));
@@ -672,6 +692,23 @@
     document.getElementById('valPriceSummary').textContent =
       'Estimated gross value for ' + qty.toLocaleString('en-US') + ' kg from ' + district + ': ' + formatNPR(totalNpr);
     document.getElementById('valBestHubName').textContent = bestHubName;
+
+    document.getElementById('kalimatiDateText').textContent =
+      'Daily wholesale prices for ' + kalimatiDate + ' (NPR per KG)';
+    document.getElementById('kalimatiSourceBadge').textContent = kalimatiSource;
+
+    const liveBody = document.getElementById('kalimatiLiveBody');
+    liveBody.innerHTML = '';
+    kalimatiItems.forEach((row) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><strong>' + row.commodity + '</strong></td>' +
+        '<td>' + (row.unit || 'KG') + '</td>' +
+        '<td class="num">' + Number(row.min_npr).toFixed(1) + '</td>' +
+        '<td class="num">' + Number(row.max_npr).toFixed(1) + '</td>' +
+        '<td class="num"><strong>NPR ' + Number(row.avg_npr).toFixed(1) + '</strong></td>';
+      liveBody.appendChild(tr);
+    });
 
     renderPriceTrendChart(trend);
   }
@@ -742,7 +779,7 @@
     }
   }
 
-  function drawSampleLeaf(sampleType) {
+  function drawSampleLeaf(sampleType, shouldDiagnose = true) {
     const canvas = document.getElementById('leafCanvas');
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#f8fafc';
@@ -786,7 +823,9 @@
       }
     }
     ctx.restore();
-    runLeafAnalysis();
+    if (shouldDiagnose) {
+      runLeafAnalysis();
+    }
   }
 
   async function runLeafAnalysis() {
@@ -841,18 +880,54 @@
 
     state.lastFeatures = features;
     const cropName = document.getElementById('aiCropSelect').value;
+    const imageBase64 = canvas.toDataURL('image/jpeg', 0.9);
 
-    let result;
+    document.getElementById('aiConditionTitle').textContent = 'Analyzing leaf image...';
+    document.getElementById('aiSeverityText').textContent = 'Contacting Kindwise Crop.health API...';
+
     try {
-      result = await apiFetch('/api/ai/diagnose', {
+      const headers = { 'Content-Type': 'application/json' };
+      if (state.token && !state.token.startsWith('offline-')) {
+        headers.Authorization = 'Bearer ' + state.token;
+      }
+      const res = await fetch('/api/ai/diagnose', {
         method: 'POST',
-        body: JSON.stringify({ crop_name: cropName, quantity_kg: 1500, ...features }),
+        headers,
+        body: JSON.stringify({
+          crop_name: cropName,
+          quantity_kg: 1500,
+          image_base64: imageBase64,
+        }),
       });
+      const payload = await res.json().catch(() => ({}));
+      if (res.status === 400 || res.status === 502) {
+        renderDiagnosisKeyError(payload.detail || 'API configuration error.');
+        return;
+      }
+      if (!res.ok) {
+        throw new Error(payload.detail || 'HTTP ' + res.status);
+      }
+      renderDiagnosisResult(payload);
     } catch (_err) {
-      result = localPathologyFallback(cropName, features);
+      // Static Live Server (:5500) offline fallback
+      const fallback = localPathologyFallback(cropName, features);
+      fallback.provider = 'Offline Canvas Vision Fallback';
+      renderDiagnosisResult(fallback);
     }
+  }
 
-    renderDiagnosisResult(result);
+  function renderDiagnosisKeyError(message) {
+    document.getElementById('aiProviderTag').textContent = 'KINDWISE API CONFIGURATION REQUIRED';
+    document.getElementById('aiConditionTitle').textContent = 'Crop.health API Key Missing';
+    const badge = document.getElementById('aiConfidenceBadge');
+    badge.textContent = 'Key Required';
+    badge.className = 'status-pill pill-amber';
+    document.getElementById('aiSeverityText').textContent = message;
+    const listEl = document.getElementById('aiTreatmentList');
+    listEl.innerHTML =
+      '<li>Open <code>.env</code> in the project root (or Vercel Environment Variables).</li>' +
+      '<li>Set <code>CROP_HEALTH_API_KEY</code> to your Kindwise Crop.health API key and retry.</li>';
+    document.getElementById('aiSimilarImages').classList.add('hidden');
   }
 
   function localPathologyFallback(cropName, f) {
@@ -902,14 +977,17 @@
   }
 
   function renderDiagnosisResult(res) {
-    document.getElementById('aiConditionTitle').textContent = res.detected_condition;
+    document.getElementById('aiProviderTag').textContent = res.provider || 'DIAGNOSTIC RESULT';
+    document.getElementById('aiConditionTitle').textContent =
+      res.detected_condition + (res.scientific_name ? ' (' + res.scientific_name + ')' : '');
     const badge = document.getElementById('aiConfidenceBadge');
     badge.textContent = res.confidence_score + '% Confidence';
     badge.className =
       'status-pill ' +
       (res.severity === 'High' ? 'pill-red' : res.severity === 'Moderate' ? 'pill-amber' : 'pill-green');
 
-    document.getElementById('aiSeverityText').textContent = 'Severity Level: ' + res.severity;
+    document.getElementById('aiSeverityText').textContent =
+      'Severity Level: ' + res.severity + (res.crop_name ? ' · Crop: ' + res.crop_name : '');
 
     const listEl = document.getElementById('aiTreatmentList');
     listEl.innerHTML = '';
@@ -922,6 +1000,17 @@
         li.textContent = step;
         listEl.appendChild(li);
       });
+
+    const simRow = document.getElementById('aiSimilarImages');
+    if (Array.isArray(res.similar_images) && res.similar_images.length) {
+      simRow.innerHTML = res.similar_images
+        .map((url) => '<img src="' + url + '" alt="Reference pathogen sample" class="similar-thumb" />')
+        .join('');
+      simRow.classList.remove('hidden');
+    } else {
+      simRow.classList.add('hidden');
+      simRow.innerHTML = '';
+    }
   }
 
   // [GROUP 8: HARVEST TIMING & MILL COORDINATOR]
@@ -1162,8 +1251,9 @@
     });
 
     document.querySelectorAll('[data-sample]').forEach((btn) => {
-      btn.addEventListener('click', () => drawSampleLeaf(btn.getAttribute('data-sample')));
+      btn.addEventListener('click', () => drawSampleLeaf(btn.getAttribute('data-sample'), true));
     });
+    document.getElementById('analyzeLeafBtn').addEventListener('click', runLeafAnalysis);
 
     // Harvest Timing
     document.getElementById('timingDistrictSelect').addEventListener('change', loadHarvestTiming);
@@ -1188,7 +1278,7 @@
     await restoreSession();
     applyLanguage();
     initMobileNet();
-    drawSampleLeaf('blight');
+    drawSampleLeaf('blight', false);
     await Promise.all([loadListings(), loadOffers(), loadMarketValuation(), loadHarvestTiming()]);
   }
 

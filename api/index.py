@@ -1,14 +1,22 @@
+import base64
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+import httpx
+from bs4 import BeautifulSoup
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from jose import JWTError, jwt
+from kindwise import CropHealthApi
 from passlib.context import CryptContext
 from pydantic import BaseModel, Field
+
+load_dotenv()
 from sqlalchemy import (
     Boolean,
     Column,
@@ -886,8 +894,110 @@ def respond_to_offer(
     }
 
 
-# [GROUP 7: DYNAMIC CROP VALUATION & MARKET INTELLIGENCE]
-# Contribution: Computes fair NPR wholesale rates, 7-day price trends, and best net-profit selling hubs.
+# [GROUP 7: DYNAMIC CROP VALUATION & LIVE KALIMATI MARKET INTELLIGENCE]
+# Contribution: Fetches real daily Kalimati vegetable prices and computes fair NPR wholesale rates & net-profit hub routing.
+
+_KALIMATI_CACHE = {"fetched_at": 0.0, "date": None, "source": "Database Seed", "items": []}
+
+
+def fetch_live_kalimati_prices() -> dict:
+    """Fetch and cache daily Nepal vegetable prices from Kalimati Market Development Board."""
+    now = time.time()
+    if _KALIMATI_CACHE["items"] and (now - _KALIMATI_CACHE["fetched_at"] < 900):
+        return _KALIMATI_CACHE
+
+    # 1. Primary official Kalimati JSON feed
+    try:
+        resp = httpx.get(
+            "https://kalimatimarket.gov.np/api/daily-prices/en",
+            timeout=6.0,
+            follow_redirects=True,
+        )
+        if resp.status_code == 200:
+            payload = resp.json()
+            raw_prices = payload.get("prices") or []
+            parsed = []
+            for row in raw_prices:
+                name = str(row.get("commodityname", "")).strip()
+                if not name:
+                    continue
+                parsed.append({
+                    "commodity": name,
+                    "unit": row.get("commodityunit", "KG"),
+                    "min_npr": float(row.get("minprice", 0) or 0),
+                    "max_npr": float(row.get("maxprice", 0) or 0),
+                    "avg_npr": float(row.get("avgprice", 0) or 0),
+                })
+            if parsed:
+                _KALIMATI_CACHE.update({
+                    "fetched_at": now,
+                    "date": payload.get("date") or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                    "source": "Kalimati Market Development Board (Live API)",
+                    "items": parsed,
+                })
+                return _KALIMATI_CACHE
+    except Exception:
+        pass
+
+    # 2. Secondary HTML scrape fallback via BeautifulSoup
+    try:
+        html_resp = httpx.get(
+            "https://kalimatimarket.gov.np/price",
+            timeout=6.0,
+            follow_redirects=True,
+        )
+        if html_resp.status_code == 200:
+            soup = BeautifulSoup(html_resp.text, "html.parser")
+            parsed = []
+            for tr in soup.select("table tbody tr"):
+                cols = [td.get_text(strip=True) for td in tr.find_all("td")]
+                if len(cols) >= 5:
+                    try:
+                        parsed.append({
+                            "commodity": cols[0],
+                            "unit": cols[1],
+                            "min_npr": float(cols[2].replace(",", "")),
+                            "max_npr": float(cols[3].replace(",", "")),
+                            "avg_npr": float(cols[4].replace(",", "")),
+                        })
+                    except ValueError:
+                        continue
+            if parsed:
+                _KALIMATI_CACHE.update({
+                    "fetched_at": now,
+                    "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+                    "source": "Kalimati Market Website (Live Scrape)",
+                    "items": parsed,
+                })
+                return _KALIMATI_CACHE
+    except Exception:
+        pass
+
+    return _KALIMATI_CACHE
+
+
+def _match_live_crop_price(crop_name: str, live_items: List[dict]) -> Optional[float]:
+    keywords = {
+        "Tomato": ["tomato"],
+        "Potato": ["potato red", "potato white"],
+        "Cauliflower": ["cauli"],
+        "Cabbage": ["cabbage"],
+        "Onion": ["onion dry"],
+        "Garlic": ["garlic dry"],
+        "Ginger": ["ginger"],
+        "Peas": ["green peas"],
+    }.get(crop_name, [])
+    if not keywords or not live_items:
+        return None
+    matches = [
+        item["avg_npr"]
+        for item in live_items
+        if any(kw in item["commodity"].lower() for kw in keywords) and item["avg_npr"] > 0
+    ]
+    if not matches:
+        return None
+    return round(sum(matches) / len(matches), 1)
+
 
 @app.get("/api/market-rates")
 def get_market_rates(
@@ -898,6 +1008,9 @@ def get_market_rates(
     db: Session = Depends(get_db),
 ):
     prices = db.query(MarketPrice).all()
+    kalimati_feed = fetch_live_kalimati_prices()
+    live_items = kalimati_feed.get("items") or []
+    live_crop_avg = _match_live_crop_price(crop, live_items)
 
     ticker = []
     for p in prices[:8]:
@@ -910,18 +1023,19 @@ def get_market_rates(
             "up": not delta.startswith("-"),
         })
 
-    # Valuation calculation for selected crop, grade, quantity, district
+    # Valuation calculation: use live Kalimati price when available for vegetables, else DB hub modal
     matching = [p for p in prices if p.crop_name == crop]
     if not matching:
         matching = [prices[0]]
 
     grade_mult = {"Export": 1.14, "Grade A": 1.05, "Standard": 0.94}.get(grade, 1.0)
-    avg_modal = sum(p.modal_price_npr for p in matching) / len(matching)
-    recommended_price = round(avg_modal * grade_mult, 1)
+    db_avg_modal = sum(p.modal_price_npr for p in matching) / len(matching)
+    base_modal = live_crop_avg if live_crop_avg is not None else db_avg_modal
+    recommended_price = round(base_modal * grade_mult, 1)
     estimated_total = round(recommended_price * quantity_kg)
 
-    # 7-day deterministic trend series
-    trend_factors = [0.92, 0.94, 0.96, 0.95, 0.98, 1.0, 1.03]
+    # 7-day deterministic trend series anchored to today's price
+    trend_factors = [0.92, 0.94, 0.96, 0.95, 0.98, 1.0, 1.02]
     trend_7day = [
         {"day": f"Day -{6 - idx}" if idx < 6 else "Today", "price_npr": round(recommended_price * f, 1)}
         for idx, f in enumerate(trend_factors)
@@ -936,7 +1050,10 @@ def get_market_rates(
     hub_comparison = []
     for hub_name, hub_meta in HUB_LOGISTICS.items():
         hub_price_row = next((p for p in matching if p.hub_name == hub_name), None)
-        hub_modal = hub_price_row.modal_price_npr if hub_price_row else avg_modal
+        if hub_name == "Kalimati" and live_crop_avg is not None:
+            hub_modal = live_crop_avg
+        else:
+            hub_modal = hub_price_row.modal_price_npr if hub_price_row else base_modal
         unit_price = round(hub_modal * grade_mult, 1)
 
         same_district = hub_meta["district"].lower() == district.lower()
@@ -961,8 +1078,18 @@ def get_market_rates(
     hub_comparison.sort(key=lambda x: x["net_profit_npr"], reverse=True)
     best_hub = hub_comparison[0]
 
+    # Curate key Nepal vegetables & grains for live bulletin display
+    priority_terms = ["tomato", "potato", "cauli", "cabbage", "onion", "garlic", "ginger", "pea", "bean", "chilli"]
+    curated_live = [
+        item for item in live_items
+        if any(t in item["commodity"].lower() for t in priority_terms)
+    ][:18]
+
     return {
         "ticker": ticker,
+        "kalimati_date": kalimati_feed.get("date"),
+        "kalimati_source": kalimati_feed.get("source"),
+        "kalimati_live": curated_live,
         "market_prices": [
             {
                 "id": p.id,
@@ -982,6 +1109,7 @@ def get_market_rates(
             "district": district,
             "recommended_price_npr": recommended_price,
             "estimated_total_npr": estimated_total,
+            "used_live_kalimati": live_crop_avg is not None,
             "trend_7day": trend_7day,
             "best_hub": best_hub,
             "hub_comparison": hub_comparison,
@@ -1041,80 +1169,144 @@ def book_logistics_slot(payload: MillBookRequest):
     }
 
 
-# [GROUP 9: AI / ML CROP PATHOLOGY CLASSIFIER]
-# Contribution: Classifies client-extracted leaf vision features into diseases, treatment plans, and yield savings.
+# [GROUP 9: AI / ML CROP PATHOLOGY CLASSIFIER (KINDWISE CROP.HEALTH SDK)]
+# Contribution: Sends uploaded crop photos to Kindwise CropHealthApi for real disease diagnosis, severity, and treatment steps.
+
+
+def _format_kindwise_treatment(treatment_obj) -> str:
+    """Convert Kindwise treatment details dict into clean numbered steps."""
+    steps = []
+    if isinstance(treatment_obj, dict):
+        for section in ("biological", "chemical", "prevention"):
+            items = treatment_obj.get(section) or []
+            if isinstance(items, list):
+                for entry in items:
+                    text = str(entry).strip()
+                    if text:
+                        steps.append(f"[{section.title()}] {text}")
+    elif isinstance(treatment_obj, list):
+        steps = [str(x).strip() for x in treatment_obj if str(x).strip()]
+    elif isinstance(treatment_obj, str) and treatment_obj.strip():
+        steps = [treatment_obj.strip()]
+
+    if not steps:
+        steps = [
+            "Inspect affected leaves closely and remove heavily infected foliage.",
+            "Consult local Krishi Gyan Kendra agronomist before applying broad-spectrum fungicide.",
+        ]
+    return "\n".join(f"{idx}. {step}" for idx, step in enumerate(steps[:6], start=1))
+
 
 @app.post("/api/ai/diagnose")
-def diagnose_crop(
-    payload: AIDiagnoseRequest,
+async def diagnose_crop(
+    request: Request,
     user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    crop = payload.crop_name.strip()
-    y = payload.yellowing_ratio
-    n = payload.necrotic_density
-    r = payload.rust_spot_ratio
-    b = payload.blight_texture
-    g = payload.green_vitality
+    load_dotenv(override=False)
+    api_key = (os.getenv("CROP_HEALTH_API_KEY") or "").strip()
+    if not api_key or api_key == "PASTE_YOUR_KINDWISE_KEY_HERE":
+        raise HTTPException(
+            status_code=400,
+            detail="Please add your CROP_HEALTH_API_KEY in .env (locally) or Vercel Environment Variables.",
+        )
 
-    # Deterministic Pathology Classifier driven by Canvas HSV/RGB & MobileNet feature vector
-    if n >= 0.14 or (b >= 0.22 and n >= 0.08):
-        if "Paddy" in crop:
-            condition = "Rice Blast (Magnaporthe oryzae)"
-            severity = "High" if n >= 0.22 else "Moderate"
-            treatment = (
-                "1. Spray Tricyclazole 75% WP at 0.6 g/L water immediately in calm morning air.\n"
-                "2. Drain stagnant floodwater and pause nitrogen/urea top-dressing for 14 days.\n"
-                "3. Isolate harvested panicles and dry artificially if 3-day dry window is unavailable."
-            )
-            loss_avoided_pct = 0.24
-        else:
-            condition = "Late Blight (Phytophthora infestans)"
-            severity = "High" if n >= 0.20 else "Moderate"
-            treatment = (
-                "1. Apply Metalaxyl + Mancozeb (2.0 g/L) or Copper Oxychloride spray within 24 hours.\n"
-                "2. Prune severely blighted lower leaves and sanitize crates before harvest.\n"
-                "3. Dispatch intact fruit via cold-chain hub within 6 hours to prevent secondary rot."
-            )
-            loss_avoided_pct = 0.28
-        confidence = min(97.5, round(78.0 + n * 48.0 + b * 18.0, 1))
-    elif r >= 0.09:
-        condition = "Fungal Leaf Rust (Puccinia spp.)"
-        severity = "Moderate"
-        treatment = (
-            "1. Apply Propiconazole 25% EC (1 mL/L) or sulfur wettable powder at early pustule stage.\n"
-            "2. Improve row aeration and avoid overhead evening irrigation.\n"
-            "3. Grade affected lots separately before listing on AgriPulse Exchange."
-        )
-        loss_avoided_pct = 0.19
-        confidence = min(96.0, round(76.0 + r * 75.0, 1))
-    elif y >= 0.22 and n < 0.10:
-        condition = "Nitrogen / Potassium Chlorosis Deficiency"
-        severity = "Moderate" if y >= 0.35 else "Low"
-        treatment = (
-            "1. Apply foliar Urea 2% + Potassium Sulfate (SOP) spray during cool morning hours.\n"
-            "2. Check soil pH and root-zone moisture drainage.\n"
-            "3. Expected leaf recovery in 5–7 days; normal harvest schedule remains valid."
-        )
-        loss_avoided_pct = 0.14
-        confidence = min(95.0, round(75.0 + y * 36.0, 1))
+    crop = "Crop"
+    quantity_kg = 1500.0
+    image_bytes: Optional[bytes] = None
+
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        crop = str(form.get("crop_name") or "Crop").strip()
+        try:
+            quantity_kg = float(form.get("quantity_kg") or 1500)
+        except ValueError:
+            quantity_kg = 1500.0
+        upload = form.get("file") or form.get("image")
+        if upload is not None and hasattr(upload, "read"):
+            image_bytes = await upload.read()
+        elif form.get("image_base64"):
+            raw_b64 = str(form.get("image_base64"))
+            if "," in raw_b64:
+                raw_b64 = raw_b64.split(",", 1)[1]
+            image_bytes = base64.b64decode(raw_b64)
     else:
-        condition = "Healthy Crop Foliage (No Active Pathogen)"
-        severity = "Healthy"
-        treatment = (
-            "1. Chlorophyll vitality is strong; no chemical intervention required.\n"
-            "2. Monitor 3-Dry-Day weather window prior to cutting.\n"
-            "3. Eligible for Grade A / Export certification on AgriPulse National Exchange."
-        )
-        loss_avoided_pct = 0.05
-        confidence = min(98.2, round(82.0 + g * 20.0, 1))
+        body = await request.json()
+        crop = str(body.get("crop_name") or "Crop").strip()
+        quantity_kg = float(body.get("quantity_kg") or 1500)
+        raw_b64 = str(body.get("image_base64") or "").strip()
+        if raw_b64:
+            if "," in raw_b64:
+                raw_b64 = raw_b64.split(",", 1)[1]
+            try:
+                image_bytes = base64.b64decode(raw_b64)
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail=f"Invalid base64 image payload: {exc}")
 
-    # Reference price for yield saved estimate
-    ref_price = {"Tomato": 68, "Paddy (Rice)": 43, "Lentils (Pulses)": 135, "Wheat": 41, "Potato": 47, "Maize": 37}.get(crop, 48)
-    yield_saved_kg = round(payload.quantity_kg * loss_avoided_pct, 1)
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Please upload or capture a crop photo to analyze.")
+
+    try:
+        kindwise_api = CropHealthApi(api_key=api_key)
+        identification = kindwise_api.identify(
+            image_bytes,
+            details=["description", "treatment", "symptoms", "severity"],
+            similar_images=True,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Kindwise Crop.health API error: {exc}",
+        )
+
+    result = identification.result
+    if not result:
+        raise HTTPException(status_code=502, detail="Kindwise API returned an empty identification result.")
+
+    detected_crop = crop
+    if result.crop and result.crop.suggestions:
+        detected_crop = result.crop.suggestions[0].name
+
+    disease_suggestions = result.disease.suggestions if (result.disease and result.disease.suggestions) else []
+    if disease_suggestions:
+        top = disease_suggestions[0]
+        condition = top.name
+        scientific_name = getattr(top, "scientific_name", None)
+        confidence = round((top.probability or 0.0) * 100, 1)
+        details = top.details or {}
+        severity_raw = str(details.get("severity") or "").strip()
+        if severity_raw:
+            severity = severity_raw.title()
+        elif "healthy" in condition.lower():
+            severity = "Healthy"
+        elif confidence >= 70:
+            severity = "High"
+        else:
+            severity = "Moderate"
+
+        description = str(details.get("description") or "").strip()
+        symptoms = str(details.get("symptoms") or "").strip()
+        treatment = _format_kindwise_treatment(details.get("treatment"))
+        similar_images = [img.url for img in (top.similar_images or [])[:3] if getattr(img, "url", None)]
+    else:
+        condition = "Healthy Crop Foliage (No Disease Detected)"
+        scientific_name = None
+        confidence = round((result.is_plant.probability or 0.95) * 100, 1)
+        severity = "Healthy"
+        description = "No major foliar pathogen detected by Kindwise Crop.health."
+        symptoms = ""
+        treatment = (
+            "1. Maintain regular field scouting and clean irrigation.\n"
+            "2. Check 3-Dry-Day weather forecast before cutting."
+        )
+        similar_images = []
+
+    loss_avoided_pct = 0.05 if severity == "Healthy" else (0.26 if severity == "High" else 0.18)
+    ref_price = {"Tomato": 65, "Paddy (Rice)": 43, "Lentils (Pulses)": 135, "Wheat": 41, "Potato": 43, "Maize": 37}.get(crop, 50)
+    yield_saved_kg = round(quantity_kg * loss_avoided_pct, 1)
     value_saved_npr = round(yield_saved_kg * ref_price)
 
-    # Persist diagnosis under authenticated farmer (or seeded demo farmer if guest test)
     farmer_id = user.id if user else None
     if not farmer_id:
         demo_farmer = db.query(User).filter(User.email == "farmer@agripulse.gov.np").first()
@@ -1122,7 +1314,7 @@ def diagnose_crop(
 
     record = AIDiagnosis(
         farmer_id=farmer_id,
-        crop_name=crop,
+        crop_name=detected_crop,
         detected_condition=condition,
         confidence_score=confidence,
         severity=severity,
@@ -1134,21 +1326,18 @@ def diagnose_crop(
 
     return {
         "id": record.id,
-        "crop_name": crop,
+        "provider": "Kindwise Crop.health API",
+        "crop_name": detected_crop,
         "detected_condition": condition,
+        "scientific_name": scientific_name,
         "confidence_score": confidence,
         "severity": severity,
+        "description": description,
+        "symptoms": symptoms,
         "treatment_plan": treatment,
+        "similar_images": similar_images,
         "yield_saved_kg": yield_saved_kg,
         "value_saved_npr": value_saved_npr,
-        "mobilenet_tags": payload.mobilenet_top_classes[:3],
-        "features": {
-            "green_vitality": round(g * 100, 1),
-            "yellowing_ratio": round(y * 100, 1),
-            "necrotic_density": round(n * 100, 1),
-            "rust_spot_ratio": round(r * 100, 1),
-            "blight_texture": round(b * 100, 1),
-        },
         "created_at": record.created_at.isoformat() if record.created_at else "",
     }
 

@@ -704,6 +704,69 @@ body {
   width: 100%;
 }
 
+.live-bulletin-card {
+  margin-top: 28px;
+}
+
+.bulletin-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.bulletin-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.bulletin-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.92rem;
+}
+
+.bulletin-table th {
+  background: var(--bg-page);
+  color: var(--navy);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bulletin-table td {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--navy);
+}
+
+.bulletin-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.similar-images-row {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.similar-thumb {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
+
 /* [GROUP 9: AI CROP DOCTOR VIEW]
    Contribution: Styles the centered leaf upload dropzone, 224x224 preview canvas, and treatment steps. */
 .doctor-centered-wrap {

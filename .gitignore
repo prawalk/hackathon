@@ -3,6 +3,8 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
+.env
+.env.*
 __pycache__/
 *.pyc
 *.db
