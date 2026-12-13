@@ -8,6 +8,80 @@
   const THEME_KEY = 'agripulse_theme';
   const LOCAL_USERS_KEY = 'agripulse_local_accounts';
 
+  // Comprehensive 49-crop Nepali Agricultural Catalog grouped by category
+  const CROP_CATEGORY_LABELS = {
+    grains: { en: 'Grains & Pulses', ne: 'अन्न र दलहन' },
+    vegetables: { en: 'Vegetables', ne: 'तरकारी' },
+    fruits: { en: 'Fruits', ne: 'फलफूल' },
+    spices: { en: 'Spices & Herbs', ne: 'मसला' },
+  };
+
+  const CROP_CATALOG = [
+    // Grains & Pulses (अन्न र दलहन)
+    { category: 'grains', value: 'Paddy (Rice)', en: 'Paddy (Rice)', ne: 'धान' },
+    { category: 'grains', value: 'Wheat', en: 'Wheat', ne: 'गहुँ' },
+    { category: 'grains', value: 'Maize', en: 'Maize', ne: 'मकै' },
+    { category: 'grains', value: 'Millet', en: 'Millet', ne: 'कोदो' },
+    { category: 'grains', value: 'Lentils (Musuro)', en: 'Lentils (Musuro)', ne: 'मसुरो दाल' },
+    { category: 'grains', value: 'Black Gram (Maas)', en: 'Black Gram (Maas)', ne: 'मासको दाल' },
+    { category: 'grains', value: 'Soybean', en: 'Soybean', ne: 'भटमास' },
+    { category: 'grains', value: 'Mustard Seed', en: 'Mustard Seed', ne: 'तोरी' },
+
+    // Vegetables (तरकारी)
+    { category: 'vegetables', value: 'Tomato (Local)', en: 'Tomato (Local)', ne: 'गोलभेडा (लोकल)' },
+    { category: 'vegetables', value: 'Tomato (Tunnel)', en: 'Tomato (Tunnel)', ne: 'गोलभेडा (टनेल)' },
+    { category: 'vegetables', value: 'Potato (Red)', en: 'Potato (Red)', ne: 'आलु (रातो)' },
+    { category: 'vegetables', value: 'Potato (White)', en: 'Potato (White)', ne: 'आलु (सेतो)' },
+    { category: 'vegetables', value: 'Onion (Dry)', en: 'Onion (Dry)', ne: 'प्याज (सुकेको)' },
+    { category: 'vegetables', value: 'Cauliflower', en: 'Cauliflower', ne: 'काउली' },
+    { category: 'vegetables', value: 'Cabbage', en: 'Cabbage', ne: 'बन्दाकोबी' },
+    { category: 'vegetables', value: 'Carrot', en: 'Carrot', ne: 'गाजर' },
+    { category: 'vegetables', value: 'Radish', en: 'Radish', ne: 'मूला' },
+    { category: 'vegetables', value: 'Brinjal (Eggplant)', en: 'Brinjal (Eggplant)', ne: 'भन्टा' },
+    { category: 'vegetables', value: 'Bitter Gourd', en: 'Bitter Gourd', ne: 'तिते करेला' },
+    { category: 'vegetables', value: 'Bottle Gourd', en: 'Bottle Gourd', ne: 'लौका' },
+    { category: 'vegetables', value: 'Sponge Gourd', en: 'Sponge Gourd', ne: 'घिरौला' },
+    { category: 'vegetables', value: 'Pumpkin', en: 'Pumpkin', ne: 'फर्सी' },
+    { category: 'vegetables', value: 'Okra (Lady Finger)', en: 'Okra (Lady Finger)', ne: 'भिण्डी' },
+    { category: 'vegetables', value: 'Green Peas', en: 'Green Peas', ne: 'मटरकोशा' },
+    { category: 'vegetables', value: 'French Beans', en: 'French Beans', ne: 'सिमी' },
+    { category: 'vegetables', value: 'Cowpea', en: 'Cowpea', ne: 'बोडी' },
+    { category: 'vegetables', value: 'Cucumber', en: 'Cucumber', ne: 'काँक्रो' },
+    { category: 'vegetables', value: 'Chayote (Iskus)', en: 'Chayote (Iskus)', ne: 'इस्कुस' },
+    { category: 'vegetables', value: 'Broccoli', en: 'Broccoli', ne: 'ब्रोकाउली' },
+    { category: 'vegetables', value: 'Spinach', en: 'Spinach', ne: 'पालुङ्गो साग' },
+    { category: 'vegetables', value: 'Broad Leaf Mustard', en: 'Broad Leaf Mustard', ne: 'रायो साग' },
+    { category: 'vegetables', value: 'Mushroom (Button/Kanya)', en: 'Mushroom (Button/Kanya)', ne: 'च्याउ' },
+    { category: 'vegetables', value: 'Capsicum', en: 'Capsicum', ne: 'भेडे खुर्सानी' },
+
+    // Fruits (फलफूल)
+    { category: 'fruits', value: 'Apple (Jumla/Mustang)', en: 'Apple (Jumla/Mustang)', ne: 'स्याउ (जुम्ला/मुस्ताङ)' },
+    { category: 'fruits', value: 'Orange (Nepali)', en: 'Orange (Nepali)', ne: 'सुन्तला (नेपाली)' },
+    { category: 'fruits', value: 'Banana', en: 'Banana', ne: 'केरा' },
+    { category: 'fruits', value: 'Mango', en: 'Mango', ne: 'आँप' },
+    { category: 'fruits', value: 'Papaya', en: 'Papaya', ne: 'मेवा' },
+    { category: 'fruits', value: 'Kiwi', en: 'Kiwi', ne: 'किवी' },
+    { category: 'fruits', value: 'Avocado', en: 'Avocado', ne: 'एभोकाडो' },
+    { category: 'fruits', value: 'Pomegranate', en: 'Pomegranate', ne: 'अनार' },
+    { category: 'fruits', value: 'Lime', en: 'Lime', ne: 'कागती' },
+
+    // Spices & Herbs (मसला)
+    { category: 'spices', value: 'Ginger', en: 'Ginger', ne: 'अदुवा' },
+    { category: 'spices', value: 'Garlic', en: 'Garlic', ne: 'लसुन' },
+    { category: 'spices', value: 'Green Chilli', en: 'Green Chilli', ne: 'हरियो खुर्सानी' },
+    { category: 'spices', value: 'Akbare Chilli', en: 'Akbare Chilli', ne: 'अकबरे खुर्सानी' },
+    { category: 'spices', value: 'Cardamom (Alaichi)', en: 'Cardamom (Alaichi)', ne: 'अलैंची' },
+    { category: 'spices', value: 'Turmeric', en: 'Turmeric', ne: 'बेसार' },
+    { category: 'spices', value: 'Coriander', en: 'Coriander', ne: 'धनियाँ' },
+  ];
+
+  const LEGACY_CROP_NE = {
+    Tomato: 'गोलभेडा',
+    Potato: 'आलु',
+    Onion: 'प्याज',
+    'Lentils (Pulses)': 'दाल (दलहन)',
+  };
+
   const CROP_PHOTOS = {
     'Paddy (Rice)':
       'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=900&q=80',
@@ -15,13 +89,99 @@
       'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=900&q=80',
     Tomato:
       'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=80',
+    'Tomato (Local)':
+      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=80',
+    'Tomato (Tunnel)':
+      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=80',
     'Lentils (Pulses)':
+      'https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=900&q=80',
+    'Lentils (Musuro)':
       'https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=900&q=80',
     Potato:
       'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80',
+    'Potato (Red)':
+      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80',
+    'Potato (White)':
+      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80',
     Maize:
       'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=900&q=80',
+    vegetables_default:
+      'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=900&q=80',
+    fruits_default:
+      'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80',
+    spices_default:
+      'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=900&q=80',
   };
+
+  function getCropPhoto(cropName) {
+    if (CROP_PHOTOS[cropName]) return CROP_PHOTOS[cropName];
+    const match = CROP_CATALOG.find((c) => c.value === cropName);
+    if (match) {
+      if (match.category === 'vegetables') return CROP_PHOTOS.vegetables_default;
+      if (match.category === 'fruits') return CROP_PHOTOS.fruits_default;
+      if (match.category === 'spices') return CROP_PHOTOS.spices_default;
+    }
+    return CROP_PHOTOS['Paddy (Rice)'];
+  }
+
+  function getCropDisplayName(cropValue, lang = state.lang) {
+    const item = CROP_CATALOG.find((c) => c.value === cropValue);
+    if (item) return lang === 'ne' ? item.ne : item.en;
+    if (lang === 'ne' && LEGACY_CROP_NE[cropValue]) return LEGACY_CROP_NE[cropValue];
+    return cropValue;
+  }
+
+  function populateCropDropdowns(lang = state.lang) {
+    const isNe = lang === 'ne';
+    const dropdownConfigs = [
+      { id: 'filterCrop', includeAll: true, fallback: 'ALL' },
+      { id: 'valCrop', includeAll: false, fallback: 'Tomato (Local)' },
+      { id: 'aiCropSelect', includeAll: false, fallback: 'Paddy (Rice)' },
+      { id: 'postCrop', includeAll: false, fallback: 'Paddy (Rice)' },
+    ];
+
+    const grouped = { grains: [], vegetables: [], fruits: [], spices: [] };
+    CROP_CATALOG.forEach((item) => {
+      if (grouped[item.category]) grouped[item.category].push(item);
+    });
+
+    dropdownConfigs.forEach(({ id, includeAll, fallback }) => {
+      const selectEl = document.getElementById(id);
+      if (!selectEl) return;
+
+      const prevValue = selectEl.value;
+      selectEl.innerHTML = '';
+
+      if (includeAll) {
+        const allOpt = document.createElement('option');
+        allOpt.value = 'ALL';
+        allOpt.textContent = isNe ? 'सबै बालीहरू' : 'All Crops';
+        selectEl.appendChild(allOpt);
+      }
+
+      ['grains', 'vegetables', 'fruits', 'spices'].forEach((catKey) => {
+        const items = grouped[catKey];
+        if (!items || !items.length) return;
+        const groupEl = document.createElement('optgroup');
+        groupEl.label = CROP_CATEGORY_LABELS[catKey][isNe ? 'ne' : 'en'];
+
+        items.forEach((item) => {
+          const opt = document.createElement('option');
+          opt.value = item.value;
+          opt.textContent = isNe ? item.ne : item.en;
+          groupEl.appendChild(opt);
+        });
+        selectEl.appendChild(groupEl);
+      });
+
+      const validValues = new Set(Array.from(selectEl.options).map((o) => o.value));
+      if (prevValue && validValues.has(prevValue)) {
+        selectEl.value = prevValue;
+      } else if (validValues.has(fallback)) {
+        selectEl.value = fallback;
+      }
+    });
+  }
 
   // Realistic fallback dataset for static/Live Server (:5500) usage
   const FALLBACK_LISTINGS = [
@@ -118,15 +278,58 @@
   ];
 
   const FALLBACK_MARKET_BASE = {
-    Tomato: { modal: 65, bestHub: 'Kalimati' },
-    Potato: { modal: 43, bestHub: 'Kalimati' },
-    Cauliflower: { modal: 45, bestHub: 'Kalimati' },
-    Cabbage: { modal: 20, bestHub: 'Kalimati' },
-    Onion: { modal: 60, bestHub: 'Kalimati' },
     'Paddy (Rice)': { modal: 43, bestHub: 'Biratnagar' },
-    'Lentils (Pulses)': { modal: 136, bestHub: 'Kalimati' },
     Wheat: { modal: 41, bestHub: 'Jhapa' },
     Maize: { modal: 37, bestHub: 'Chitwan' },
+    Millet: { modal: 58, bestHub: 'Pokhara' },
+    'Lentils (Musuro)': { modal: 136, bestHub: 'Kalimati' },
+    'Lentils (Pulses)': { modal: 136, bestHub: 'Kalimati' },
+    'Black Gram (Maas)': { modal: 165, bestHub: 'Kalimati' },
+    Soybean: { modal: 112, bestHub: 'Chitwan' },
+    'Mustard Seed': { modal: 128, bestHub: 'Biratnagar' },
+    Tomato: { modal: 65, bestHub: 'Kalimati' },
+    'Tomato (Local)': { modal: 65, bestHub: 'Kalimati' },
+    'Tomato (Tunnel)': { modal: 52, bestHub: 'Kalimati' },
+    Potato: { modal: 43, bestHub: 'Kalimati' },
+    'Potato (Red)': { modal: 46, bestHub: 'Kalimati' },
+    'Potato (White)': { modal: 38, bestHub: 'Pokhara' },
+    'Onion (Dry)': { modal: 62, bestHub: 'Kalimati' },
+    Cauliflower: { modal: 48, bestHub: 'Kalimati' },
+    Cabbage: { modal: 25, bestHub: 'Kalimati' },
+    Carrot: { modal: 72, bestHub: 'Kalimati' },
+    Radish: { modal: 32, bestHub: 'Chitwan' },
+    'Brinjal (Eggplant)': { modal: 55, bestHub: 'Kalimati' },
+    'Bitter Gourd': { modal: 78, bestHub: 'Kalimati' },
+    'Bottle Gourd': { modal: 46, bestHub: 'Chitwan' },
+    'Sponge Gourd': { modal: 64, bestHub: 'Kalimati' },
+    Pumpkin: { modal: 42, bestHub: 'Pokhara' },
+    'Okra (Lady Finger)': { modal: 84, bestHub: 'Kalimati' },
+    'Green Peas': { modal: 95, bestHub: 'Kalimati' },
+    'French Beans': { modal: 88, bestHub: 'Kalimati' },
+    Cowpea: { modal: 82, bestHub: 'Chitwan' },
+    Cucumber: { modal: 54, bestHub: 'Kalimati' },
+    'Chayote (Iskus)': { modal: 28, bestHub: 'Kalimati' },
+    Broccoli: { modal: 90, bestHub: 'Kalimati' },
+    Spinach: { modal: 65, bestHub: 'Kalimati' },
+    'Broad Leaf Mustard': { modal: 58, bestHub: 'Kalimati' },
+    'Mushroom (Button/Kanya)': { modal: 240, bestHub: 'Kalimati' },
+    Capsicum: { modal: 105, bestHub: 'Kalimati' },
+    'Apple (Jumla/Mustang)': { modal: 195, bestHub: 'Pokhara' },
+    'Orange (Nepali)': { modal: 115, bestHub: 'Pokhara' },
+    Banana: { modal: 85, bestHub: 'Chitwan' },
+    Mango: { modal: 110, bestHub: 'Biratnagar' },
+    Papaya: { modal: 70, bestHub: 'Chitwan' },
+    Kiwi: { modal: 260, bestHub: 'Kalimati' },
+    Avocado: { modal: 290, bestHub: 'Kalimati' },
+    Pomegranate: { modal: 210, bestHub: 'Kalimati' },
+    Lime: { modal: 155, bestHub: 'Kalimati' },
+    Ginger: { modal: 140, bestHub: 'Kalimati' },
+    Garlic: { modal: 185, bestHub: 'Kalimati' },
+    'Green Chilli': { modal: 110, bestHub: 'Kalimati' },
+    'Akbare Chilli': { modal: 320, bestHub: 'Kalimati' },
+    'Cardamom (Alaichi)': { modal: 1650, bestHub: 'Biratnagar' },
+    Turmeric: { modal: 175, bestHub: 'Chitwan' },
+    Coriander: { modal: 120, bestHub: 'Kalimati' },
   };
 
   const FALLBACK_KALIMATI_LIVE = [
@@ -227,6 +430,7 @@
     lastFeatures: null,
     priceChart: null,
     activeTimingSlotId: 'MS-01',
+    postFormOpen: false,
   };
 
   // ==================== HELPERS ====================
@@ -305,6 +509,12 @@
       el.textContent = el.getAttribute(isNe ? 'data-ne' : 'data-en');
     });
 
+    const filterDistAll = document.querySelector('#filterDistrict option[value="ALL"]');
+    if (filterDistAll) {
+      filterDistAll.textContent = isNe ? 'सबै जिल्ला' : 'All Districts';
+    }
+
+    populateCropDropdowns(state.lang);
     applyTheme();
     renderAuthHeader();
     renderRoleActionPanel();
@@ -527,50 +737,55 @@
 
     panel.classList.remove('hidden');
 
+    const isNe = state.lang === 'ne';
+
     if (state.user.role === 'farmer') {
+      const prevPostCropEl = document.getElementById('postCrop');
+      const prevPostCropVal = prevPostCropEl ? prevPostCropEl.value : 'Paddy (Rice)';
       const incoming = state.offers.filter((o) => o.status === 'pending');
       const offersHtml = incoming.length
         ? incoming
             .map(
               (o) =>
                 '<div class="offer-row">' +
-                  '<span><strong>' + o.crop_name + '</strong> · ' + o.buyer_org + ' offered <strong>NPR ' + o.offered_price_npr + '/kg</strong> (' + o.quantity_kg + ' kg)</span>' +
+                  '<span><strong>' + getCropDisplayName(o.crop_name) + '</strong> · ' + o.buyer_org + (isNe ? ' ले प्रस्ताव गर्यो ' : ' offered ') + '<strong>NPR ' + o.offered_price_npr + '/kg</strong> (' + o.quantity_kg + ' kg)</span>' +
                   '<div style="display:flex;gap:8px">' +
-                    '<button type="button" class="btn btn-sm btn-emerald accept-offer-btn" data-id="' + o.id + '">Accept</button>' +
-                    '<button type="button" class="btn btn-sm btn-outline reject-offer-btn" data-id="' + o.id + '">Decline</button>' +
+                    '<button type="button" class="btn btn-sm btn-emerald accept-offer-btn" data-id="' + o.id + '">' + (isNe ? 'स्वीकार गर्नुहोस्' : 'Accept') + '</button>' +
+                    '<button type="button" class="btn btn-sm btn-outline reject-offer-btn" data-id="' + o.id + '">' + (isNe ? 'अस्वीकार गर्नुहोस्' : 'Decline') + '</button>' +
                   '</div>' +
                 '</div>'
             )
             .join('')
-        : '<p class="muted-text">No pending buyer offers right now.</p>';
+        : '<p class="muted-text">' + (isNe ? 'हाल कुनै पेन्डिङ खरिद प्रस्ताव छैन।' : 'No pending buyer offers right now.') + '</p>';
 
       panel.innerHTML =
         '<div class="role-panel-head">' +
           '<div>' +
-            '<h2>Farmer Cooperative Workspace — ' + state.user.organization_name + '</h2>' +
-            '<p class="muted-text">Publish a new harvest lot or respond to buyer offers.</p>' +
+            '<h2>' + (isNe ? 'किसान सहकारी कार्यक्षेत्र — ' : 'Farmer Cooperative Workspace — ') + state.user.organization_name + '</h2>' +
+            '<p class="muted-text">' + (isNe ? 'नयाँ बाली लट प्रकाशित गर्नुहोस् वा खरिदकर्ताको प्रस्तावमा जवाफ दिनुहोस्।' : 'Publish a new harvest lot or respond to buyer offers.') + '</p>' +
           '</div>' +
-          '<button type="button" id="togglePostFormBtn" class="btn btn-emerald">+ Post New Harvest Lot</button>' +
+          '<button type="button" id="togglePostFormBtn" class="btn btn-emerald">' + (isNe ? '+ नयाँ बाली लट राख्नुहोस्' : '+ Post New Harvest Lot') + '</button>' +
         '</div>' +
-        '<form id="farmerPostForm" class="farmer-post-form hidden">' +
-          '<div class="form-field"><label>Crop</label>' +
-            '<select id="postCrop">' +
-              '<option value="Paddy (Rice)">Paddy (Rice)</option>' +
-              '<option value="Wheat">Wheat</option>' +
-              '<option value="Tomato">Tomato</option>' +
-              '<option value="Lentils (Pulses)">Lentils (Pulses)</option>' +
-              '<option value="Potato">Potato</option>' +
-              '<option value="Maize">Maize</option>' +
-            '</select>' +
+        '<form id="farmerPostForm" class="farmer-post-form' + (state.postFormOpen ? '' : ' hidden') + '">' +
+          '<div class="form-field"><label for="postCrop">' + (isNe ? 'बाली' : 'Crop') + '</label>' +
+            '<select id="postCrop"></select>' +
           '</div>' +
-          '<div class="form-field"><label>Quantity (kg)</label><input type="number" id="postQty" value="2000" min="100" required /></div>' +
-          '<div class="form-field"><label>Price (NPR/kg)</label><input type="number" id="postPrice" value="44" step="0.5" min="1" required /></div>' +
-          '<button type="submit" class="btn btn-navy">Publish Lot</button>' +
+          '<div class="form-field"><label for="postQty">' + (isNe ? 'परिमाण (के.जी.)' : 'Quantity (kg)') + '</label><input type="number" id="postQty" value="2000" min="100" required /></div>' +
+          '<div class="form-field"><label for="postPrice">' + (isNe ? 'मूल्य (रू/के.जी.)' : 'Price (NPR/kg)') + '</label><input type="number" id="postPrice" value="44" step="0.5" min="1" required /></div>' +
+          '<button type="submit" class="btn btn-navy">' + (isNe ? 'लट प्रकाशित गर्नुहोस्' : 'Publish Lot') + '</button>' +
         '</form>' +
         '<div class="offers-list-compact">' + offersHtml + '</div>';
 
+      populateCropDropdowns(state.lang);
+      const newPostCropEl = document.getElementById('postCrop');
+      if (newPostCropEl && prevPostCropVal && Array.from(newPostCropEl.options).some((o) => o.value === prevPostCropVal)) {
+        newPostCropEl.value = prevPostCropVal;
+      }
+
       document.getElementById('togglePostFormBtn').addEventListener('click', () => {
-        document.getElementById('farmerPostForm').classList.toggle('hidden');
+        const form = document.getElementById('farmerPostForm');
+        form.classList.toggle('hidden');
+        state.postFormOpen = !form.classList.contains('hidden');
       });
 
       document.getElementById('farmerPostForm').addEventListener('submit', async (e) => {
@@ -611,7 +826,7 @@
           });
           await loadListings();
         }
-        showToast('Harvest lot published to Marketplace.');
+        showToast(isNe ? 'बाली लट बजारमा प्रकाशित भयो।' : 'Harvest lot published to Marketplace.');
       });
 
       panel.querySelectorAll('.accept-offer-btn').forEach((btn) => {
@@ -627,10 +842,10 @@
     panel.innerHTML =
       '<div class="role-panel-head">' +
         '<div>' +
-          '<h2>Commercial Buyer Portal — ' + state.user.organization_name + '</h2>' +
-          '<p class="muted-text">Browse verified harvests below and click "Make Offer" to submit a direct purchase bid.</p>' +
+          '<h2>' + (isNe ? 'व्यावसायिक खरिदकर्ता पोर्टल — ' : 'Commercial Buyer Portal — ') + state.user.organization_name + '</h2>' +
+          '<p class="muted-text">' + (isNe ? 'तलका प्रमाणित बाली हेर्नुहोस् र खरिद प्रस्ताव पठाउन "प्रस्ताव पठाउनुहोस्" क्लिक गर्नुहोस्।' : 'Browse verified harvests below and click "Make Offer" to submit a direct purchase bid.') + '</p>' +
         '</div>' +
-        '<span class="status-pill pill-green">Verified Commercial Buyer</span>' +
+        '<span class="status-pill pill-green">' + (isNe ? 'प्रमाणित खरिदकर्ता' : 'Verified Commercial Buyer') + '</span>' +
       '</div>';
   }
 
@@ -696,16 +911,17 @@
     }
 
     state.listings.forEach((item) => {
-      const photo = CROP_PHOTOS[item.crop_name] || CROP_PHOTOS['Paddy (Rice)'];
+      const photo = getCropPhoto(item.crop_name);
+      const displayCrop = getCropDisplayName(item.crop_name);
       const card = document.createElement('article');
       card.className = 'harvest-card';
 
       card.innerHTML =
-        '<img src="' + photo + '" alt="' + item.crop_name + '" class="harvest-photo" loading="lazy" />' +
+        '<img src="' + photo + '" alt="' + displayCrop + '" class="harvest-photo" loading="lazy" />' +
         '<div class="harvest-body">' +
           '<div class="harvest-top">' +
             '<div>' +
-              '<h3 class="harvest-crop">' + item.crop_name + '</h3>' +
+              '<h3 class="harvest-crop">' + displayCrop + '</h3>' +
               '<div class="harvest-variety">' + item.variety + '</div>' +
             '</div>' +
             '<span class="verified-badge">' + (isNe ? 'प्रमाणित किसान' : 'Verified Farmer') + '</span>' +
@@ -1465,6 +1681,7 @@
     });
 
     // Boot
+    populateCropDropdowns(state.lang);
     await restoreSession();
     applyLanguage();
     initMobileNet();
