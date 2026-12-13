@@ -57,14 +57,14 @@ hackathon/
 
 ---
 
-## 5. Problems
+## 4. Problems
 1. **Unfare pricing by brokers.
    - Many farmers who dont know the real time market price of the crop get tricked by the brokers offering low prices and         are treated unfairly.
    - Many famers are unable to detect the diseases in the crops which leads to rotten crops and more biowaste.
    - Many farmers expect the market price to go high without analysing the market
      
 
-## 4. What the Website Does?
+## 5. What the Website Does?
 1. Creates Connection Between Buyer and Farmer to ensure fair pricing
 2. Farmers can add their production once they login  
 3. Buyer can get the inforamtion of crops and buy the crops if they want once they login
@@ -79,7 +79,7 @@ hackathon/
 
 ---
 
-## 5. Deploy to Vercel
+## 6. Deploy to Vercel
 
 1. Push repository to GitHub (`main`).
 2. Import into [Vercel](https://vercel.com/new) and optionally add `DATABASE_URL` (PostgreSQL / NeonDB) and `JWT_SECRET_KEY` in Environment Variables.
@@ -87,14 +87,14 @@ hackathon/
 
 ---
 
-## 6. API Used
+## 7. API Used
 1. adityathebe/kalimati-rate -- Used for verfying Kalimati Bazar prices.
 2. kindwise-api-client -- Used for detecting the diseases in Plants.
 3. fastapi -- Used for Fast production and backend service.
 4. Httpx -- Used for making Api Request.
 5. Open-Metro Weather Forecast API -- Used to Track real time and 3-Day weather forecast data.
 
-## 7. Packages Used
+## 8. Packages Used
 1. uvicorn: The ASGI web server that actually runs the FastAPI application.
 2. sqlalchemy: An Object-Relational Mapper (ORM) used to interact with your database using Python objects instead of raw SQL.
 3. pydantic: A data validation library used by FastAPI to define the expected structure (schemas) of API requests and responses.
@@ -105,12 +105,12 @@ hackathon/
 8. python-dotenv: Loads environment variables (like API keys and database passwords) from a .env file.
 9. beautifulsoup4: A web scraping library used to parse HTML and XML documents.
 
-## 8. AI Used
+## 9. AI Used
 1. Gemini: Research, price analysis, API inspection
 2. Antigravity (Hydrogen): Coding, integrating API
 3. Google Search Engine: Collecting General data (Finding API's, collecting information about API's 
 
-## 9. Team
+## 10. Team
 - Leader:- Bipin Paudel
 - Coder:- Prawal Khatiwada
 - Presenter:- Shaishab Dahal
