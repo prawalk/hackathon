@@ -207,8 +207,7 @@
     theme: localStorage.getItem(THEME_KEY) || 'light',
     activeView: 'marketplace',
     token: localStorage.getItem(TOKEN_KEY) || null,
-    user: JSON.parse(localStorage.getItem(USER_KEY) || 'null'),
-    offlineMode: false,
+    user: null,
     listings: FALLBACK_LISTINGS.map((x) => ({ ...x })),
     offers: [
       {
@@ -232,7 +231,7 @@
 
   async function apiFetch(url, options = {}) {
     const headers = Object.assign({}, options.headers || {});
-    if (state.token && !state.token.startsWith('offline-')) {
+    if (state.token) {
       headers.Authorization = 'Bearer ' + state.token;
     }
     if (options.body) {
@@ -310,7 +309,22 @@
   // ==================== AUTHENTICATION & FALLBACK ====================
 
   // [GROUP 4: AUTHENTICATION & SESSION MANAGEMENT]
-  // Contribution: Manages JWT session persistence, 1-click Farmer/Buyer demo access, sign-in, and header account badges.
+  // Contribution: Manages JWT session persistence, credential sign-in/registration, and navbar Log Out controls.
+
+  function openAuthModal(defaultTab = 'login', defaultRole = null) {
+    const modal = document.getElementById('authModal');
+    modal.classList.remove('hidden');
+
+    const isReg = defaultTab === 'register';
+    document.getElementById('tabSignIn').classList.toggle('active', !isReg);
+    document.getElementById('tabRegister').classList.toggle('active', isReg);
+    document.getElementById('loginForm').classList.toggle('hidden', isReg);
+    document.getElementById('registerForm').classList.toggle('hidden', !isReg);
+
+    if (defaultRole) {
+      document.getElementById('regRole').value = defaultRole;
+    }
+  }
 
   function renderAuthHeader() {
     const slot = document.getElementById('authSlot');
@@ -320,16 +334,18 @@
         (state.lang === 'ne' ? 'साइन इन' : 'Sign In') +
         '</button>';
       document.getElementById('openSignInBtn').addEventListener('click', () => {
-        document.getElementById('authModal').classList.remove('hidden');
+        openAuthModal('login');
       });
       return;
     }
 
-    const roleTag = state.user.role === 'farmer' ? 'Verified Farmer' : 'Commercial Buyer';
+    const roleTag = state.user.role === 'farmer' ? 'Farmer' : 'Commercial Buyer';
     slot.innerHTML =
       '<div class="account-badge">' +
         '<div><strong>' + state.user.full_name + '</strong> · ' + roleTag + '</div>' +
-        '<button type="button" id="signOutBtn" class="btn btn-sm btn-outline">Sign Out</button>' +
+        '<button type="button" id="signOutBtn" class="btn btn-sm btn-outline">' +
+          (state.lang === 'ne' ? 'लग आउट' : 'Log Out') +
+        '</button>' +
       '</div>';
 
     document.getElementById('signOutBtn').addEventListener('click', () => {
@@ -340,7 +356,7 @@
       renderAuthHeader();
       renderRoleActionPanel();
       renderHarvestCards();
-      showToast('Signed out.');
+      showToast('Logged out.');
     });
   }
 
@@ -356,53 +372,21 @@
     loadOffers();
   }
 
-  async function handleDemoLogin(role) {
-    try {
-      const data = await apiFetch('/api/auth/demo', {
-        method: 'POST',
-        body: JSON.stringify({ role }),
-      });
-      setSignedInSession(data.access_token, data.user);
-      showToast('Signed in as ' + data.user.full_name + '.');
-    } catch (_err) {
-      // Static Live Server fallback
-      const fallbackUser =
-        role === 'farmer'
-          ? {
-              id: 1,
-              full_name: 'Ram Bahadur Adhikari',
-              organization_name: 'Chitwan Pragatishil Krishi Sahakari',
-              email: 'farmer@agripulse.gov.np',
-              role: 'farmer',
-              district: 'Chitwan',
-            }
-          : {
-              id: 4,
-              full_name: 'Sita Shrestha',
-              organization_name: 'Kalimati Agro Exports Pvt. Ltd.',
-              email: 'buyer@agripulse.gov.np',
-              role: 'buyer',
-              district: 'Kathmandu',
-            };
-      setSignedInSession('offline-' + role, fallbackUser);
-      showToast('Signed in as ' + fallbackUser.full_name + ' (Demo Mode).');
-    }
-  }
-
   async function restoreSession() {
-    if (!state.token || state.token.startsWith('offline-')) return;
+    if (!state.token) {
+      localStorage.removeItem(USER_KEY);
+      state.user = null;
+      return;
+    }
     try {
       const data = await apiFetch('/api/auth/me');
       state.user = data.user;
       localStorage.setItem(USER_KEY, JSON.stringify(data.user));
     } catch (_err) {
-      // Keep fallback offline user only if offline; clear invalid real token
-      if (!state.token.startsWith('offline-')) {
-        state.token = null;
-        state.user = null;
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(USER_KEY);
-      }
+      state.token = null;
+      state.user = null;
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
     }
   }
 
@@ -625,12 +609,12 @@
         if (!listing) return;
 
         if (!state.user) {
-          showToast('Please sign in as a Commercial Buyer to make an offer.');
-          document.getElementById('authModal').classList.remove('hidden');
+          showToast('Please sign in or register as a Commercial Buyer to make an offer.');
+          openAuthModal('register', 'buyer');
           return;
         }
         if (state.user.role !== 'buyer') {
-          showToast('Switch to Commercial Buyer demo account to submit purchase offers.');
+          showToast('Please sign in with a Commercial Buyer account to submit purchase offers.');
           return;
         }
 
@@ -887,7 +871,7 @@
 
     try {
       const headers = { 'Content-Type': 'application/json' };
-      if (state.token && !state.token.startsWith('offline-')) {
+      if (state.token) {
         headers.Authorization = 'Bearer ' + state.token;
       }
       const res = await fetch('/api/ai/diagnose', {
@@ -1129,22 +1113,9 @@
     document.getElementById('closeAuthModalBtn').addEventListener('click', () => {
       document.getElementById('authModal').classList.add('hidden');
     });
-    document.getElementById('demoFarmerBtn').addEventListener('click', () => handleDemoLogin('farmer'));
-    document.getElementById('demoBuyerBtn').addEventListener('click', () => handleDemoLogin('buyer'));
 
-    document.getElementById('tabSignIn').addEventListener('click', () => {
-      document.getElementById('tabSignIn').classList.add('active');
-      document.getElementById('tabRegister').classList.remove('active');
-      document.getElementById('loginForm').classList.remove('hidden');
-      document.getElementById('registerForm').classList.add('hidden');
-    });
-
-    document.getElementById('tabRegister').addEventListener('click', () => {
-      document.getElementById('tabRegister').classList.add('active');
-      document.getElementById('tabSignIn').classList.remove('active');
-      document.getElementById('registerForm').classList.remove('hidden');
-      document.getElementById('loginForm').classList.add('hidden');
-    });
+    document.getElementById('tabSignIn').addEventListener('click', () => openAuthModal('login'));
+    document.getElementById('tabRegister').addEventListener('click', () => openAuthModal('register'));
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1156,7 +1127,7 @@
           body: JSON.stringify({ email, password }),
         });
         setSignedInSession(data.access_token, data.user);
-        showToast('Signed in successfully.');
+        showToast('Signed in as ' + data.user.full_name + '.');
       } catch (err) {
         showToast(err.message);
       }
@@ -1179,10 +1150,9 @@
           body: JSON.stringify(payload),
         });
         setSignedInSession(data.access_token, data.user);
-        showToast('Account created and verified.');
-      } catch (_err) {
-        setSignedInSession('offline-' + payload.role, { id: 99, ...payload });
-        showToast('Account created (Demo Mode).');
+        showToast('Account registered and signed in as ' + data.user.full_name + '.');
+      } catch (err) {
+        showToast(err.message);
       }
     });
 

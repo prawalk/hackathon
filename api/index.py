@@ -37,12 +37,24 @@ SECRET_KEY = os.getenv("JWT_SECRET_KEY", "agripulse-national-exchange-secret-202
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_HOURS = 48
 
-RAW_DB_URL = os.getenv("DATABASE_URL")
-if RAW_DB_URL:
-    if RAW_DB_URL.startswith("postgres://"):
-        RAW_DB_URL = RAW_DB_URL.replace("postgres://", "postgresql://", 1)
-    engine = create_engine(RAW_DB_URL, pool_pre_ping=True)
+DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
+
+if DATABASE_URL:
+    # SQLAlchemy requires postgresql:// instead of postgres://
+    if DATABASE_URL.startswith("postgres://"):
+        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    # Neon requires SSL connections
+    if "sslmode=" not in DATABASE_URL:
+        separator = "&" if "?" in DATABASE_URL else "?"
+        DATABASE_URL = f"{DATABASE_URL}{separator}sslmode=require"
+
+    engine = create_engine(
+        DATABASE_URL,
+        pool_pre_ping=True,
+        pool_recycle=300,
+    )
 else:
+    # Local fallback only when running without DATABASE_URL
     sqlite_path = "/tmp/agripulse.db" if os.getenv("VERCEL") else "./agripulse.db"
     engine = create_engine(
         f"sqlite:///{sqlite_path}",
@@ -562,21 +574,17 @@ def get_required_user(user: Optional[User] = Depends(get_optional_user)) -> User
 
 class RegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2)
-    organization_name: str = Field(..., min_length=2)
+    organization_name: Optional[str] = None
     email: str = Field(..., min_length=4)
     password: str = Field(..., min_length=4)
     role: str = Field(..., pattern="^(farmer|buyer)$")
     district: str = Field(..., min_length=2)
-    phone: str = Field(..., min_length=5)
+    phone: Optional[str] = None
 
 
 class LoginRequest(BaseModel):
     email: str
     password: str
-
-
-class DemoLoginRequest(BaseModel):
-    role: str = Field(..., pattern="^(farmer|buyer)$")
 
 
 class CreateListingRequest(BaseModel):
@@ -619,7 +627,7 @@ class AIDiagnoseRequest(BaseModel):
 
 
 # [GROUP 5: AUTHENTICATION ENDPOINTS]
-# Contribution: Exposes register, sign-in, 1-click demo access, and current-user profile endpoints.
+# Contribution: Exposes user registration, credential sign-in, and JWT current-user validation endpoints.
 
 @app.post("/api/auth/register")
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
@@ -628,15 +636,18 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     if existing:
         raise HTTPException(status_code=409, detail="Email is already registered.")
 
+    org_clean = (payload.organization_name or "").strip() or f"{payload.full_name.strip()} ({payload.role.title()})"
+    phone_clean = (payload.phone or "").strip() or "+977-9800000000"
+
     user = User(
         full_name=payload.full_name.strip(),
-        organization_name=payload.organization_name.strip(),
+        organization_name=org_clean,
         email=email_clean,
         password_hash=hash_password(payload.password),
         role=payload.role,
         district=payload.district.strip(),
         citizenship_or_pan_verified=True,
-        phone=payload.phone.strip(),
+        phone=phone_clean,
     )
     db.add(user)
     db.commit()
@@ -651,20 +662,6 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == email_clean).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
-    token = create_access_token(user)
-    return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
-
-
-@app.post("/api/auth/demo")
-def demo_login(payload: DemoLoginRequest, db: Session = Depends(get_db)):
-    target_email = (
-        "farmer@agripulse.gov.np"
-        if payload.role == "farmer"
-        else "buyer@agripulse.gov.np"
-    )
-    user = db.query(User).filter(User.email == target_email).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Demo account unavailable.")
     token = create_access_token(user)
     return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
 

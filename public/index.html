@@ -371,23 +371,15 @@
     </section>
   </main>
 
-  <!-- [GROUP 7: AUTHENTICATION & DEMO LOGIN MODAL] Contribution: Handles 1-click Farmer/Buyer demo access, email sign-in, and new account registration. -->
+  <!-- [GROUP 7: AUTHENTICATION LOGIN / REGISTER MODAL] Contribution: Allows Farmers and Commercial Buyers to sign in or register with their own credentials. -->
   <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-card">
       <div class="modal-header">
         <div>
           <span class="price-kicker">AGRI-TRADE PORTAL ACCESS</span>
-          <h2 id="authModalTitle">Sign In to AgriPulse</h2>
+          <h2 id="authModalTitle">Sign In or Register</h2>
         </div>
         <button type="button" id="closeAuthModalBtn" class="modal-close" aria-label="Close">&times;</button>
-      </div>
-
-      <div class="demo-access-box">
-        <span class="demo-title">Instant Judge Demo Access</span>
-        <div class="demo-buttons">
-          <button type="button" id="demoFarmerBtn" class="btn btn-emerald">Verified Farmer</button>
-          <button type="button" id="demoBuyerBtn" class="btn btn-navy">Commercial Buyer</button>
-        </div>
       </div>
 
       <div class="modal-tabs">
@@ -398,11 +390,11 @@
       <form id="loginForm" class="form-stack">
         <div class="form-field">
           <label for="loginEmail">Email Address</label>
-          <input type="email" id="loginEmail" required placeholder="farmer@agripulse.gov.np" />
+          <input type="email" id="loginEmail" required placeholder="you@organization.np" />
         </div>
         <div class="form-field">
           <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" required placeholder="Enter password" />
+          <input type="password" id="loginPassword" required placeholder="Enter your password" />
         </div>
         <button type="submit" class="btn btn-navy btn-block">Sign In</button>
       </form>
@@ -430,11 +422,11 @@
         </div>
         <div class="form-field">
           <label for="regName">Full Name</label>
-          <input type="text" id="regName" required placeholder="Full name" />
+          <input type="text" id="regName" required placeholder="Enter your full name" />
         </div>
         <div class="form-field">
-          <label for="regOrg">Cooperative / Company Name</label>
-          <input type="text" id="regOrg" required placeholder="Organization name" />
+          <label for="regOrg">Cooperative / Company Name (Optional)</label>
+          <input type="text" id="regOrg" placeholder="e.g. Chitwan Agro Co-op or Wholesale Firm" />
         </div>
         <div class="form-row">
           <div class="form-field">
@@ -442,15 +434,15 @@
             <input type="email" id="regEmail" required placeholder="name@org.np" />
           </div>
           <div class="form-field">
-            <label for="regPhone">Phone</label>
-            <input type="text" id="regPhone" required placeholder="+977-98XXXXXXXX" />
+            <label for="regPhone">Phone (Optional)</label>
+            <input type="text" id="regPhone" placeholder="+977-98XXXXXXXX" />
           </div>
         </div>
         <div class="form-field">
           <label for="regPassword">Password</label>
           <input type="password" id="regPassword" required minlength="4" placeholder="Create password" />
         </div>
-        <button type="submit" class="btn btn-emerald btn-block">Create Verified Account</button>
+        <button type="submit" class="btn btn-emerald btn-block">Create Account</button>
       </form>
     </div>
   </div>
