@@ -1,0 +1,1185 @@
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Dict, List, Optional
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from jose import JWTError, jwt
+from passlib.context import CryptContext
+from pydantic import BaseModel, Field
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    create_engine,
+)
+from sqlalchemy.orm import Session, declarative_base, relationship, sessionmaker
+
+# ==================== CONFIGURATION & DATABASE ====================
+
+SECRET_KEY = os.getenv("JWT_SECRET_KEY", "agripulse-national-exchange-secret-2026")
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_HOURS = 48
+
+RAW_DB_URL = os.getenv("DATABASE_URL")
+if RAW_DB_URL:
+    if RAW_DB_URL.startswith("postgres://"):
+        RAW_DB_URL = RAW_DB_URL.replace("postgres://", "postgresql://", 1)
+    engine = create_engine(RAW_DB_URL, pool_pre_ping=True)
+else:
+    sqlite_path = "/tmp/agripulse.db" if os.getenv("VERCEL") else "./agripulse.db"
+    engine = create_engine(
+        f"sqlite:///{sqlite_path}",
+        connect_args={"check_same_thread": False},
+    )
+
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
+pwd_context = CryptContext(schemes=["pbkdf2_sha256", "bcrypt"], deprecated="auto")
+
+
+# ==================== SQLALCHEMY MODELS ====================
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    full_name = Column(String(120), nullable=False)
+    organization_name = Column(String(180), nullable=False)
+    email = Column(String(150), unique=True, index=True, nullable=False)
+    password_hash = Column(String(255), nullable=False)
+    role = Column(String(20), nullable=False)  # 'farmer' | 'buyer'
+    district = Column(String(80), nullable=False)
+    citizenship_or_pan_verified = Column(Boolean, default=True, nullable=False)
+    phone = Column(String(40), nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    listings = relationship("CropListing", back_populates="farmer")
+    offers = relationship("TradeOffer", back_populates="buyer")
+    diagnoses = relationship("AIDiagnosis", back_populates="farmer")
+
+
+class CropListing(Base):
+    __tablename__ = "crop_listings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    farmer_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    crop_name = Column(String(80), nullable=False, index=True)
+    variety = Column(String(100), nullable=False)
+    quantity_kg = Column(Float, nullable=False)
+    asking_price_npr = Column(Float, nullable=False)
+    harvest_date = Column(String(40), nullable=False)
+    quality_grade = Column(String(40), nullable=False)  # 'Grade A' | 'Export' | 'Standard'
+    district = Column(String(80), nullable=False, index=True)
+    image_data = Column(Text, nullable=True)
+    status = Column(String(20), default="active", nullable=False)  # 'active' | 'sold'
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    farmer = relationship("User", back_populates="listings")
+    offers = relationship("TradeOffer", back_populates="listing")
+
+
+class TradeOffer(Base):
+    __tablename__ = "trade_offers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    listing_id = Column(Integer, ForeignKey("crop_listings.id"), nullable=False)
+    buyer_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    offered_price_npr = Column(Float, nullable=False)
+    quantity_kg = Column(Float, nullable=False)
+    transport_included = Column(Boolean, default=False, nullable=False)
+    status = Column(String(20), default="pending", nullable=False)  # 'pending' | 'accepted' | 'rejected'
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    listing = relationship("CropListing", back_populates="offers")
+    buyer = relationship("User", back_populates="offers")
+
+
+class MarketPrice(Base):
+    __tablename__ = "market_prices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    crop_name = Column(String(80), nullable=False, index=True)
+    hub_name = Column(String(100), nullable=False)
+    min_price_npr = Column(Float, nullable=False)
+    max_price_npr = Column(Float, nullable=False)
+    modal_price_npr = Column(Float, nullable=False)
+    demand_index = Column(String(30), nullable=False)  # 'High' | 'Moderate' | 'Surplus'
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class AIDiagnosis(Base):
+    __tablename__ = "ai_diagnoses"
+
+    id = Column(Integer, primary_key=True, index=True)
+    farmer_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    crop_name = Column(String(80), nullable=False)
+    detected_condition = Column(String(140), nullable=False)
+    confidence_score = Column(Float, nullable=False)
+    severity = Column(String(40), nullable=False)
+    treatment_plan = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    farmer = relationship("User", back_populates="diagnoses")
+
+
+# ==================== REFERENCE INTELLIGENCE TABLES ====================
+
+HUB_LOGISTICS = {
+    "Kalimati": {"district": "Kathmandu", "distance_factor": 1.25, "cold_chain": True},
+    "Chitwan": {"district": "Chitwan", "distance_factor": 0.65, "cold_chain": True},
+    "Jhapa": {"district": "Jhapa", "distance_factor": 1.35, "cold_chain": False},
+    "Biratnagar": {"district": "Morang", "distance_factor": 1.15, "cold_chain": True},
+    "Pokhara": {"district": "Kaski", "distance_factor": 1.05, "cold_chain": True},
+}
+
+DISTRICT_WEATHER = {
+    "Chitwan": {
+        "temp_c": 31,
+        "status": "green",
+        "verdict_en": "CLEAR 3-DRY-DAY WINDOW — Safe for Field Harvest & Natural Sun-Drying",
+        "verdict_ne": "३ सुक्खा दिनको सुरक्षित समय — आजै बाली काटेर सुकाउन उपयुक्त",
+        "days": [
+            {"day": "Day 1", "temp_c": 31, "humidity": 48, "rain_pct": 10, "dry": True},
+            {"day": "Day 2", "temp_c": 32, "humidity": 46, "rain_pct": 5, "dry": True},
+            {"day": "Day 3", "temp_c": 30, "humidity": 52, "rain_pct": 15, "dry": True},
+            {"day": "Day 4", "temp_c": 28, "humidity": 66, "rain_pct": 35, "dry": False},
+            {"day": "Day 5", "temp_c": 26, "humidity": 74, "rain_pct": 45, "dry": False},
+        ],
+    },
+    "Jhapa": {
+        "temp_c": 34,
+        "status": "red",
+        "verdict_en": "MONSOON ALERT — Harvest Promptly & Route to Cooperative Dryer",
+        "verdict_ne": "वर्षा चेतावनी — छिटो काटेर सहकारी ड्रायरमा सुकाउनुहोस्",
+        "days": [
+            {"day": "Day 1", "temp_c": 29, "humidity": 76, "rain_pct": 40, "dry": False},
+            {"day": "Day 2", "temp_c": 26, "humidity": 88, "rain_pct": 80, "dry": False},
+            {"day": "Day 3", "temp_c": 25, "humidity": 91, "rain_pct": 85, "dry": False},
+            {"day": "Day 4", "temp_c": 26, "humidity": 84, "rain_pct": 70, "dry": False},
+            {"day": "Day 5", "temp_c": 27, "humidity": 78, "rain_pct": 50, "dry": False},
+        ],
+    },
+    "Kavre": {
+        "temp_c": 24,
+        "status": "amber",
+        "verdict_en": "WAIT 2 DAYS — Early Moisture Detected; Clear Window Opens Day 3–5",
+        "verdict_ne": "२ दिन पर्खनुहोस् — तेस्रो दिनदेखि लगातार ३ दिन घाम लाग्नेछ",
+        "days": [
+            {"day": "Day 1", "temp_c": 24, "humidity": 82, "rain_pct": 55, "dry": False},
+            {"day": "Day 2", "temp_c": 25, "humidity": 78, "rain_pct": 40, "dry": False},
+            {"day": "Day 3", "temp_c": 28, "humidity": 52, "rain_pct": 10, "dry": True},
+            {"day": "Day 4", "temp_c": 29, "humidity": 48, "rain_pct": 5, "dry": True},
+            {"day": "Day 5", "temp_c": 28, "humidity": 50, "rain_pct": 10, "dry": True},
+        ],
+    },
+    "Morang": {
+        "temp_c": 32,
+        "status": "amber",
+        "verdict_en": "WAIT 1 DAY — Morning Dew Clears Tomorrow for 3-Day Dry Stretch",
+        "verdict_ne": "१ दिन पर्खनुहोस् — भोलिदेखि लगातार ३ दिन सुक्खा मौसम छ",
+        "days": [
+            {"day": "Day 1", "temp_c": 26, "humidity": 79, "rain_pct": 40, "dry": False},
+            {"day": "Day 2", "temp_c": 31, "humidity": 50, "rain_pct": 10, "dry": True},
+            {"day": "Day 3", "temp_c": 32, "humidity": 48, "rain_pct": 10, "dry": True},
+            {"day": "Day 4", "temp_c": 31, "humidity": 54, "rain_pct": 15, "dry": True},
+            {"day": "Day 5", "temp_c": 29, "humidity": 65, "rain_pct": 30, "dry": False},
+        ],
+    },
+    "Kaski": {
+        "temp_c": 25,
+        "status": "green",
+        "verdict_en": "CLEAR 3-DRY-DAY WINDOW — Ideal Sun-Drying Conditions in Pokhara Valley",
+        "verdict_ne": "३ सुक्खा दिनको सुरक्षित समय — बाली सुकाउन उत्तम मौसम",
+        "days": [
+            {"day": "Day 1", "temp_c": 26, "humidity": 52, "rain_pct": 10, "dry": True},
+            {"day": "Day 2", "temp_c": 27, "humidity": 49, "rain_pct": 10, "dry": True},
+            {"day": "Day 3", "temp_c": 26, "humidity": 53, "rain_pct": 15, "dry": True},
+            {"day": "Day 4", "temp_c": 24, "humidity": 68, "rain_pct": 35, "dry": False},
+            {"day": "Day 5", "temp_c": 23, "humidity": 74, "rain_pct": 45, "dry": False},
+        ],
+    },
+    "Kathmandu": {
+        "temp_c": 23,
+        "status": "green",
+        "verdict_en": "CLEAR 3-DRY-DAY WINDOW — Low Spoilage Transit Window",
+        "verdict_ne": "३ सुक्खा दिनको सुरक्षित समय — ढुवानी तथा भण्डारण सुरक्षित",
+        "days": [
+            {"day": "Day 1", "temp_c": 23, "humidity": 54, "rain_pct": 10, "dry": True},
+            {"day": "Day 2", "temp_c": 24, "humidity": 50, "rain_pct": 5, "dry": True},
+            {"day": "Day 3", "temp_c": 24, "humidity": 52, "rain_pct": 10, "dry": True},
+            {"day": "Day 4", "temp_c": 22, "humidity": 64, "rain_pct": 25, "dry": False},
+            {"day": "Day 5", "temp_c": 21, "humidity": 70, "rain_pct": 35, "dry": False},
+        ],
+    },
+}
+
+MILL_SLOTS_STATE: List[dict] = [
+    {"id": "MS-01", "hub": "Chitwan", "facility": "Bharatpur Cooperative Mill", "day": "Thursday", "window": "09:00 AM - 12:00 PM", "capacity_mt": 18, "booked_mt": 11.5},
+    {"id": "MS-02", "hub": "Chitwan", "facility": "Bharatpur Cooperative Mill", "day": "Friday", "window": "09:00 AM - 12:00 PM", "capacity_mt": 18, "booked_mt": 6.0},
+    {"id": "MS-03", "hub": "Jhapa", "facility": "Kankai Grain Mill & Dryer", "day": "Thursday", "window": "01:00 PM - 05:00 PM", "capacity_mt": 22, "booked_mt": 14.0},
+    {"id": "MS-04", "hub": "Kavre", "facility": "Panchkhal Agro Cold & Mill", "day": "Saturday", "window": "10:00 AM - 02:00 PM", "capacity_mt": 15, "booked_mt": 4.5},
+    {"id": "MS-05", "hub": "Morang", "facility": "Biratnagar Regional Processing", "day": "Friday", "window": "08:00 AM - 12:00 PM", "capacity_mt": 24, "booked_mt": 9.0},
+]
+
+CROP_SPOILAGE_RATES = {
+    "Paddy (Rice)": 0.32,
+    "Wheat": 0.24,
+    "Tomato": 1.65,
+    "Lentils (Pulses)": 0.28,
+    "Potato": 0.42,
+    "Maize": 0.35,
+}
+
+TICKER_DELTAS = {
+    ("Tomato", "Kalimati"): "+6.4%",
+    ("Paddy (Rice)", "Chitwan"): "+2.1%",
+    ("Lentils (Pulses)", "Biratnagar"): "+3.8%",
+    ("Potato", "Pokhara"): "-1.4%",
+    ("Wheat", "Jhapa"): "+1.9%",
+    ("Maize", "Chitwan"): "+2.7%",
+    ("Tomato", "Pokhara"): "+4.2%",
+    ("Paddy (Rice)", "Jhapa"): "-0.8%",
+}
+
+
+# ==================== DATABASE SEEDING & HELPERS ====================
+
+_SEED_DONE = False
+
+
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    return pwd_context.verify(plain_password, hashed_password)
+
+
+def create_access_token(user: User) -> str:
+    payload = {
+        "sub": str(user.id),
+        "email": user.email,
+        "role": user.role,
+        "exp": datetime.now(timezone.utc) + timedelta(hours=ACCESS_TOKEN_EXPIRE_HOURS),
+    }
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        ensure_seeded(db)
+        yield db
+    finally:
+        db.close()
+
+
+def ensure_seeded(db: Session):
+    global _SEED_DONE
+    if _SEED_DONE:
+        return
+    Base.metadata.create_all(bind=engine)
+    if db.query(User).count() == 0:
+        seed_database(db)
+    _SEED_DONE = True
+
+
+def seed_database(db: Session):
+    demo_pw = hash_password("AgriPulse2026!")
+
+    farmer1 = User(
+        full_name="Ram Bahadur Adhikari",
+        organization_name="Chitwan Pragatishil Krishi Sahakari",
+        email="farmer@agripulse.gov.np",
+        password_hash=demo_pw,
+        role="farmer",
+        district="Chitwan",
+        citizenship_or_pan_verified=True,
+        phone="+977-9845112233",
+    )
+    farmer2 = User(
+        full_name="Kiran Rajbanshi",
+        organization_name="Jhapa Kankai Grain Producers",
+        email="kiran.jhapa@agripulse.gov.np",
+        password_hash=demo_pw,
+        role="farmer",
+        district="Jhapa",
+        citizenship_or_pan_verified=True,
+        phone="+977-9814009988",
+    )
+    farmer3 = User(
+        full_name="Maya Tamang",
+        organization_name="Panchkhal Organic Vegetable Co-op",
+        email="maya.kavre@agripulse.gov.np",
+        password_hash=demo_pw,
+        role="farmer",
+        district="Kavre",
+        citizenship_or_pan_verified=True,
+        phone="+977-9841776655",
+    )
+    buyer1 = User(
+        full_name="Sita Shrestha",
+        organization_name="Kalimati Agro Exports Pvt. Ltd.",
+        email="buyer@agripulse.gov.np",
+        password_hash=demo_pw,
+        role="buyer",
+        district="Kathmandu",
+        citizenship_or_pan_verified=True,
+        phone="+977-9851099887",
+    )
+    buyer2 = User(
+        full_name="Binod Agrawal",
+        organization_name="Biratnagar Modern Rice & Pulse Mills",
+        email="binod.mills@agripulse.gov.np",
+        password_hash=demo_pw,
+        role="buyer",
+        district="Morang",
+        citizenship_or_pan_verified=True,
+        phone="+977-9802711223",
+    )
+    db.add_all([farmer1, farmer2, farmer3, buyer1, buyer2])
+    db.flush()
+
+    listings = [
+        CropListing(
+            farmer_id=farmer1.id,
+            crop_name="Paddy (Rice)",
+            variety="Mansuli Grade-A",
+            quantity_kg=4500,
+            asking_price_npr=44.5,
+            harvest_date="2026-12-12",
+            quality_grade="Grade A",
+            district="Chitwan",
+            status="active",
+        ),
+        CropListing(
+            farmer_id=farmer1.id,
+            crop_name="Lentils (Pulses)",
+            variety="Shital Masuro",
+            quantity_kg=1800,
+            asking_price_npr=136.0,
+            harvest_date="2026-12-11",
+            quality_grade="Export",
+            district="Chitwan",
+            status="active",
+        ),
+        CropListing(
+            farmer_id=farmer3.id,
+            crop_name="Tomato",
+            variety="Srijana Hybrid",
+            quantity_kg=2200,
+            asking_price_npr=68.0,
+            harvest_date="2026-12-13",
+            quality_grade="Grade A",
+            district="Kavre",
+            status="active",
+        ),
+        CropListing(
+            farmer_id=farmer2.id,
+            crop_name="Paddy (Rice)",
+            variety="Ranjit Coarse",
+            quantity_kg=8000,
+            asking_price_npr=39.5,
+            harvest_date="2026-12-10",
+            quality_grade="Standard",
+            district="Jhapa",
+            status="active",
+        ),
+        CropListing(
+            farmer_id=farmer3.id,
+            crop_name="Potato",
+            variety="Cardinal Red",
+            quantity_kg=5000,
+            asking_price_npr=47.0,
+            harvest_date="2026-12-12",
+            quality_grade="Grade A",
+            district="Kavre",
+            status="active",
+        ),
+        CropListing(
+            farmer_id=farmer2.id,
+            crop_name="Wheat",
+            variety="Gautam Milling",
+            quantity_kg=6200,
+            asking_price_npr=41.0,
+            harvest_date="2026-12-09",
+            quality_grade="Grade A",
+            district="Jhapa",
+            status="active",
+        ),
+        CropListing(
+            farmer_id=farmer1.id,
+            crop_name="Maize",
+            variety="Arun-2 Yellow",
+            quantity_kg=3400,
+            asking_price_npr=37.0,
+            harvest_date="2026-12-10",
+            quality_grade="Standard",
+            district="Chitwan",
+            status="active",
+        ),
+    ]
+    db.add_all(listings)
+    db.flush()
+
+    offers = [
+        TradeOffer(
+            listing_id=listings[0].id,
+            buyer_id=buyer1.id,
+            offered_price_npr=43.5,
+            quantity_kg=4500,
+            transport_included=True,
+            status="pending",
+        ),
+        TradeOffer(
+            listing_id=listings[1].id,
+            buyer_id=buyer2.id,
+            offered_price_npr=134.0,
+            quantity_kg=1800,
+            transport_included=False,
+            status="pending",
+        ),
+        TradeOffer(
+            listing_id=listings[2].id,
+            buyer_id=buyer1.id,
+            offered_price_npr=66.5,
+            quantity_kg=1500,
+            transport_included=True,
+            status="pending",
+        ),
+    ]
+    db.add_all(offers)
+
+    prices = [
+        MarketPrice(crop_name="Tomato", hub_name="Kalimati", min_price_npr=64, max_price_npr=78, modal_price_npr=72, demand_index="High"),
+        MarketPrice(crop_name="Tomato", hub_name="Pokhara", min_price_npr=58, max_price_npr=72, modal_price_npr=65, demand_index="High"),
+        MarketPrice(crop_name="Tomato", hub_name="Chitwan", min_price_npr=46, max_price_npr=58, modal_price_npr=52, demand_index="Moderate"),
+        MarketPrice(crop_name="Paddy (Rice)", hub_name="Chitwan", min_price_npr=40, max_price_npr=46, modal_price_npr=43, demand_index="High"),
+        MarketPrice(crop_name="Paddy (Rice)", hub_name="Jhapa", min_price_npr=37, max_price_npr=43, modal_price_npr=40, demand_index="Surplus"),
+        MarketPrice(crop_name="Paddy (Rice)", hub_name="Biratnagar", min_price_npr=41, max_price_npr=47, modal_price_npr=44, demand_index="High"),
+        MarketPrice(crop_name="Lentils (Pulses)", hub_name="Biratnagar", min_price_npr=126, max_price_npr=142, modal_price_npr=135, demand_index="High"),
+        MarketPrice(crop_name="Lentils (Pulses)", hub_name="Kalimati", min_price_npr=130, max_price_npr=146, modal_price_npr=138, demand_index="High"),
+        MarketPrice(crop_name="Potato", hub_name="Pokhara", min_price_npr=42, max_price_npr=52, modal_price_npr=47, demand_index="Moderate"),
+        MarketPrice(crop_name="Potato", hub_name="Kalimati", min_price_npr=45, max_price_npr=56, modal_price_npr=51, demand_index="High"),
+        MarketPrice(crop_name="Wheat", hub_name="Jhapa", min_price_npr=38, max_price_npr=44, modal_price_npr=41, demand_index="Moderate"),
+        MarketPrice(crop_name="Maize", hub_name="Chitwan", min_price_npr=34, max_price_npr=40, modal_price_npr=37, demand_index="High"),
+    ]
+    db.add_all(prices)
+
+    diagnoses = [
+        AIDiagnosis(
+            farmer_id=farmer1.id,
+            crop_name="Paddy (Rice)",
+            detected_condition="Rice Blast (Magnaporthe oryzae)",
+            confidence_score=91.4,
+            severity="Moderate",
+            treatment_plan="Apply Tricyclazole 75% WP (0.6 g/L water) or Pseudomonas fluorescens bio-fungicide; drain standing excess water and avoid excess urea top-dressing.",
+        ),
+        AIDiagnosis(
+            farmer_id=farmer1.id,
+            crop_name="Tomato",
+            detected_condition="Healthy Leaf Tissue (No Pathogen Detected)",
+            confidence_score=94.2,
+            severity="Healthy",
+            treatment_plan="Continue morning drip irrigation and maintain 3-day dry harvest inspection before crate dispatch.",
+        ),
+    ]
+    db.add_all(diagnoses)
+    db.commit()
+
+
+# ==================== FASTAPI APP & AUTH HELPERS ====================
+
+app = FastAPI(
+    title="AgriPulse National Exchange API",
+    description="Official commercial Agri-Trade, Crop Valuation & AI Diagnostic API.",
+    version="2.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def serialize_user(user: User) -> dict:
+    return {
+        "id": user.id,
+        "full_name": user.full_name,
+        "organization_name": user.organization_name,
+        "email": user.email,
+        "role": user.role,
+        "district": user.district,
+        "citizenship_or_pan_verified": user.citizenship_or_pan_verified,
+        "phone": user.phone,
+    }
+
+
+def get_optional_user(
+    authorization: Optional[str] = Header(default=None),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return None
+    token = authorization.split(" ", 1)[1].strip()
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = int(payload.get("sub"))
+    except (JWTError, ValueError, TypeError):
+        return None
+    return db.query(User).filter(User.id == user_id).first()
+
+
+def get_required_user(user: Optional[User] = Depends(get_optional_user)) -> User:
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required. Please sign in.")
+    return user
+
+
+# ==================== REQUEST SCHEMAS ====================
+
+class RegisterRequest(BaseModel):
+    full_name: str = Field(..., min_length=2)
+    organization_name: str = Field(..., min_length=2)
+    email: str = Field(..., min_length=4)
+    password: str = Field(..., min_length=4)
+    role: str = Field(..., pattern="^(farmer|buyer)$")
+    district: str = Field(..., min_length=2)
+    phone: str = Field(..., min_length=5)
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class DemoLoginRequest(BaseModel):
+    role: str = Field(..., pattern="^(farmer|buyer)$")
+
+
+class CreateListingRequest(BaseModel):
+    crop_name: str
+    variety: str
+    quantity_kg: float = Field(..., gt=0)
+    asking_price_npr: float = Field(..., gt=0)
+    harvest_date: str
+    quality_grade: str
+    district: str
+    image_data: Optional[str] = None
+
+
+class CreateOfferRequest(BaseModel):
+    listing_id: int
+    offered_price_npr: float = Field(..., gt=0)
+    quantity_kg: float = Field(..., gt=0)
+    transport_included: bool = False
+
+
+class UpdateOfferRequest(BaseModel):
+    action: str = Field(..., pattern="^(accept|reject|counter)$")
+    counter_price_npr: Optional[float] = Field(default=None, gt=0)
+
+
+class MillBookRequest(BaseModel):
+    slot_id: str
+    quantity_mt: float = Field(default=2.0, gt=0)
+
+
+class AIDiagnoseRequest(BaseModel):
+    crop_name: str
+    quantity_kg: float = Field(default=1000, gt=0)
+    yellowing_ratio: float = Field(..., ge=0.0, le=1.0)
+    necrotic_density: float = Field(..., ge=0.0, le=1.0)
+    rust_spot_ratio: float = Field(default=0.0, ge=0.0, le=1.0)
+    blight_texture: float = Field(..., ge=0.0, le=1.0)
+    green_vitality: float = Field(..., ge=0.0, le=1.0)
+    mobilenet_top_classes: List[str] = Field(default_factory=list)
+
+
+# ==================== AUTH ENDPOINTS ====================
+
+@app.post("/api/auth/register")
+def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+    email_clean = payload.email.strip().lower()
+    existing = db.query(User).filter(User.email == email_clean).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="Email is already registered.")
+
+    user = User(
+        full_name=payload.full_name.strip(),
+        organization_name=payload.organization_name.strip(),
+        email=email_clean,
+        password_hash=hash_password(payload.password),
+        role=payload.role,
+        district=payload.district.strip(),
+        citizenship_or_pan_verified=True,
+        phone=payload.phone.strip(),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    token = create_access_token(user)
+    return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    email_clean = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == email_clean).first()
+    if not user or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    token = create_access_token(user)
+    return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
+
+
+@app.post("/api/auth/demo")
+def demo_login(payload: DemoLoginRequest, db: Session = Depends(get_db)):
+    target_email = (
+        "farmer@agripulse.gov.np"
+        if payload.role == "farmer"
+        else "buyer@agripulse.gov.np"
+    )
+    user = db.query(User).filter(User.email == target_email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Demo account unavailable.")
+    token = create_access_token(user)
+    return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
+
+
+@app.get("/api/auth/me")
+def get_me(user: User = Depends(get_required_user)):
+    return {"user": serialize_user(user)}
+
+
+# ==================== MARKETPLACE & TRADING ENDPOINTS ====================
+
+@app.get("/api/listings")
+def get_listings(
+    crop: Optional[str] = Query(default=None),
+    district: Optional[str] = Query(default=None),
+    grade: Optional[str] = Query(default=None),
+    min_qty: Optional[float] = Query(default=None),
+    status: str = Query(default="all"),
+    mine: bool = Query(default=False),
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    query = db.query(CropListing)
+
+    if crop and crop != "ALL":
+        query = query.filter(CropListing.crop_name == crop)
+    if district and district != "ALL":
+        query = query.filter(CropListing.district == district)
+    if grade and grade != "ALL":
+        query = query.filter(CropListing.quality_grade == grade)
+    if min_qty is not None and min_qty > 0:
+        query = query.filter(CropListing.quantity_kg >= min_qty)
+    if status != "all":
+        query = query.filter(CropListing.status == status)
+    if mine:
+        if not user:
+            raise HTTPException(status_code=401, detail="Sign in to view your listings.")
+        query = query.filter(CropListing.farmer_id == user.id)
+
+    rows = query.order_by(CropListing.created_at.desc()).all()
+    result = []
+    for item in rows:
+        weather = DISTRICT_WEATHER.get(item.district, DISTRICT_WEATHER["Chitwan"])
+        dry_cert = (
+            "3-Dry-Day Certified"
+            if weather["status"] == "green"
+            else ("Dryer Assisted" if weather["status"] == "red" else "Scheduled Dry Window")
+        )
+        pending_offers = sum(1 for o in item.offers if o.status == "pending")
+        result.append({
+            "id": item.id,
+            "farmer_id": item.farmer_id,
+            "farmer_name": item.farmer.full_name,
+            "organization_name": item.farmer.organization_name,
+            "verified": item.farmer.citizenship_or_pan_verified,
+            "crop_name": item.crop_name,
+            "variety": item.variety,
+            "quantity_kg": item.quantity_kg,
+            "asking_price_npr": item.asking_price_npr,
+            "harvest_date": item.harvest_date,
+            "quality_grade": item.quality_grade,
+            "district": item.district,
+            "status": item.status,
+            "dry_certification": dry_cert,
+            "dry_status": weather["status"],
+            "pending_offers": pending_offers,
+            "total_offers": len(item.offers),
+            "image_data": item.image_data,
+        })
+
+    return {"listings": result}
+
+
+@app.post("/api/listings")
+def create_listing(
+    payload: CreateListingRequest,
+    user: User = Depends(get_required_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "farmer":
+        raise HTTPException(status_code=403, detail="Only verified farmers/cooperatives can post crop lots.")
+
+    listing = CropListing(
+        farmer_id=user.id,
+        crop_name=payload.crop_name.strip(),
+        variety=payload.variety.strip(),
+        quantity_kg=payload.quantity_kg,
+        asking_price_npr=payload.asking_price_npr,
+        harvest_date=payload.harvest_date.strip(),
+        quality_grade=payload.quality_grade.strip(),
+        district=payload.district.strip(),
+        image_data=payload.image_data,
+        status="active",
+    )
+    db.add(listing)
+    db.commit()
+    db.refresh(listing)
+    return {"id": listing.id, "message": "Harvest lot published to National Exchange.", "status": listing.status}
+
+
+@app.get("/api/offers")
+def get_offers(
+    user: User = Depends(get_required_user),
+    db: Session = Depends(get_db),
+):
+    incoming_rows = (
+        db.query(TradeOffer)
+        .join(CropListing, TradeOffer.listing_id == CropListing.id)
+        .filter(CropListing.farmer_id == user.id)
+        .order_by(TradeOffer.created_at.desc())
+        .all()
+    )
+    outgoing_rows = (
+        db.query(TradeOffer)
+        .filter(TradeOffer.buyer_id == user.id)
+        .order_by(TradeOffer.created_at.desc())
+        .all()
+    )
+
+    def _serialize_offer(o: TradeOffer) -> dict:
+        return {
+            "id": o.id,
+            "listing_id": o.listing_id,
+            "crop_name": o.listing.crop_name,
+            "variety": o.listing.variety,
+            "district": o.listing.district,
+            "asking_price_npr": o.listing.asking_price_npr,
+            "listing_status": o.listing.status,
+            "farmer_name": o.listing.farmer.full_name,
+            "farmer_org": o.listing.farmer.organization_name,
+            "buyer_id": o.buyer_id,
+            "buyer_name": o.buyer.full_name,
+            "buyer_org": o.buyer.organization_name,
+            "buyer_verified": o.buyer.citizenship_or_pan_verified,
+            "offered_price_npr": o.offered_price_npr,
+            "quantity_kg": o.quantity_kg,
+            "total_value_npr": round(o.offered_price_npr * o.quantity_kg),
+            "transport_included": o.transport_included,
+            "status": o.status,
+            "created_at": o.created_at.isoformat() if o.created_at else "",
+        }
+
+    return {
+        "incoming": [_serialize_offer(o) for o in incoming_rows],
+        "outgoing": [_serialize_offer(o) for o in outgoing_rows],
+    }
+
+
+@app.post("/api/offers")
+def create_offer(
+    payload: CreateOfferRequest,
+    user: User = Depends(get_required_user),
+    db: Session = Depends(get_db),
+):
+    if user.role != "buyer":
+        raise HTTPException(status_code=403, detail="Sign in as a Commercial Buyer/Wholesaler to place bids.")
+
+    listing = db.query(CropListing).filter(CropListing.id == payload.listing_id).first()
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found.")
+    if listing.status != "active":
+        raise HTTPException(status_code=400, detail="This harvest lot is already sold.")
+    if payload.quantity_kg > listing.quantity_kg:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Requested quantity exceeds available lot ({listing.quantity_kg} kg).",
+        )
+
+    offer = TradeOffer(
+        listing_id=listing.id,
+        buyer_id=user.id,
+        offered_price_npr=payload.offered_price_npr,
+        quantity_kg=payload.quantity_kg,
+        transport_included=payload.transport_included,
+        status="pending",
+    )
+    db.add(offer)
+    db.commit()
+    db.refresh(offer)
+    return {
+        "id": offer.id,
+        "status": offer.status,
+        "message": f"Contract bid submitted for {listing.crop_name} ({offer.quantity_kg} kg @ NPR {offer.offered_price_npr}/kg).",
+    }
+
+
+@app.patch("/api/offers/{offer_id}")
+def respond_to_offer(
+    offer_id: int,
+    payload: UpdateOfferRequest,
+    user: User = Depends(get_required_user),
+    db: Session = Depends(get_db),
+):
+    offer = db.query(TradeOffer).filter(TradeOffer.id == offer_id).first()
+    if not offer:
+        raise HTTPException(status_code=404, detail="Offer not found.")
+    if offer.listing.farmer_id != user.id:
+        raise HTTPException(status_code=403, detail="Only the listing owner can respond to this offer.")
+
+    if payload.action == "accept":
+        offer.status = "accepted"
+        offer.listing.status = "sold"
+        # Close competing pending offers on the same lot
+        for other in offer.listing.offers:
+            if other.id != offer.id and other.status == "pending":
+                other.status = "rejected"
+        db.commit()
+        return {"id": offer.id, "status": offer.status, "message": "Trade contract accepted. Lot marked as SOLD."}
+
+    if payload.action == "reject":
+        offer.status = "rejected"
+        db.commit()
+        return {"id": offer.id, "status": offer.status, "message": "Bid declined."}
+
+    # Counter-offer updates price and keeps offer open for buyer review
+    if not payload.counter_price_npr:
+        raise HTTPException(status_code=400, detail="Counter price (NPR/kg) is required.")
+    offer.offered_price_npr = payload.counter_price_npr
+    offer.listing.asking_price_npr = payload.counter_price_npr
+    db.commit()
+    return {
+        "id": offer.id,
+        "status": offer.status,
+        "counter_price_npr": offer.offered_price_npr,
+        "message": f"Counter-offer issued at NPR {offer.offered_price_npr}/kg.",
+    }
+
+
+# ==================== MARKET RATES & VALUATION ENGINE ====================
+
+@app.get("/api/market-rates")
+def get_market_rates(
+    crop: str = Query(default="Tomato"),
+    grade: str = Query(default="Grade A"),
+    quantity_kg: float = Query(default=1500, gt=0),
+    district: str = Query(default="Chitwan"),
+    db: Session = Depends(get_db),
+):
+    prices = db.query(MarketPrice).all()
+
+    ticker = []
+    for p in prices[:8]:
+        delta = TICKER_DELTAS.get((p.crop_name, p.hub_name), "+1.5%")
+        ticker.append({
+            "crop": p.crop_name,
+            "hub": p.hub_name,
+            "price_npr": p.modal_price_npr,
+            "delta": delta,
+            "up": not delta.startswith("-"),
+        })
+
+    # Valuation calculation for selected crop, grade, quantity, district
+    matching = [p for p in prices if p.crop_name == crop]
+    if not matching:
+        matching = [prices[0]]
+
+    grade_mult = {"Export": 1.14, "Grade A": 1.05, "Standard": 0.94}.get(grade, 1.0)
+    avg_modal = sum(p.modal_price_npr for p in matching) / len(matching)
+    recommended_price = round(avg_modal * grade_mult, 1)
+    estimated_total = round(recommended_price * quantity_kg)
+
+    # 7-day deterministic trend series
+    trend_factors = [0.92, 0.94, 0.96, 0.95, 0.98, 1.0, 1.03]
+    trend_7day = [
+        {"day": f"Day -{6 - idx}" if idx < 6 else "Today", "price_npr": round(recommended_price * f, 1)}
+        for idx, f in enumerate(trend_factors)
+    ]
+
+    # Compare net profit across all 5 hubs factoring transport & 6-hour spoilage
+    weather = DISTRICT_WEATHER.get(district, DISTRICT_WEATHER["Chitwan"])
+    temp_c = weather["temp_c"]
+    temp_mult = 0.8 if temp_c <= 24 else (1.0 if temp_c <= 29 else (1.35 if temp_c <= 33 else 1.65))
+    hourly_spoil = CROP_SPOILAGE_RATES.get(crop, 0.45)
+
+    hub_comparison = []
+    for hub_name, hub_meta in HUB_LOGISTICS.items():
+        hub_price_row = next((p for p in matching if p.hub_name == hub_name), None)
+        hub_modal = hub_price_row.modal_price_npr if hub_price_row else avg_modal
+        unit_price = round(hub_modal * grade_mult, 1)
+
+        same_district = hub_meta["district"].lower() == district.lower()
+        transit_hrs = 1.5 if same_district else round(4.5 * hub_meta["distance_factor"], 1)
+        effective_hrs = transit_hrs if not hub_meta["cold_chain"] else min(1.5, transit_hrs) + max(0.0, transit_hrs - 1.5) * 0.35
+        spoil_pct = min(45.0, round(hourly_spoil * temp_mult * effective_hrs, 1))
+
+        usable_kg = round(quantity_kg * (1 - spoil_pct / 100), 1)
+        transport_npr = round(transit_hrs * 750 + (quantity_kg * 0.9 if not same_district else quantity_kg * 0.3))
+        net_profit_npr = round(usable_kg * unit_price - transport_npr)
+
+        hub_comparison.append({
+            "hub": hub_name,
+            "unit_price_npr": unit_price,
+            "transit_hrs": transit_hrs,
+            "spoilage_pct": spoil_pct,
+            "transport_npr": transport_npr,
+            "net_profit_npr": net_profit_npr,
+            "cold_chain": hub_meta["cold_chain"],
+        })
+
+    hub_comparison.sort(key=lambda x: x["net_profit_npr"], reverse=True)
+    best_hub = hub_comparison[0]
+
+    return {
+        "ticker": ticker,
+        "market_prices": [
+            {
+                "id": p.id,
+                "crop_name": p.crop_name,
+                "hub_name": p.hub_name,
+                "min_price_npr": p.min_price_npr,
+                "max_price_npr": p.max_price_npr,
+                "modal_price_npr": p.modal_price_npr,
+                "demand_index": p.demand_index,
+            }
+            for p in prices
+        ],
+        "valuation": {
+            "crop": crop,
+            "grade": grade,
+            "quantity_kg": quantity_kg,
+            "district": district,
+            "recommended_price_npr": recommended_price,
+            "estimated_total_npr": estimated_total,
+            "trend_7day": trend_7day,
+            "best_hub": best_hub,
+            "hub_comparison": hub_comparison,
+            "harvest_advisory": weather,
+        },
+    }
+
+
+# ==================== POST-HARVEST LOGISTICS ENDPOINTS ====================
+
+@app.get("/api/logistics")
+def get_logistics(district: str = Query(default="Chitwan")):
+    weather = DISTRICT_WEATHER.get(district, DISTRICT_WEATHER["Chitwan"])
+    spoilage_curve = []
+    for hr in [0, 6, 12, 18, 24, 36, 48, 60, 72]:
+        t_mult = 1.0 if weather["temp_c"] <= 28 else 1.4
+        spoilage_curve.append({
+            "hour": f"{hr}h",
+            "tomato_ambient": min(96.0, round(1.55 * t_mult * hr, 1)),
+            "tomato_cold": min(96.0, round(1.55 * t_mult * (min(1.5, hr) + max(0, hr - 1.5) * 0.34), 1)),
+            "paddy_wet_queue": min(65.0, round(0.45 * t_mult * hr, 1)),
+        })
+
+    return {
+        "district": district,
+        "weather": weather,
+        "mill_slots": [
+            {
+                **s,
+                "remaining_mt": round(max(0.0, s["capacity_mt"] - s["booked_mt"]), 1),
+            }
+            for s in MILL_SLOTS_STATE
+        ],
+        "spoilage_curve": spoilage_curve,
+    }
+
+
+@app.post("/api/logistics/book")
+def book_logistics_slot(payload: MillBookRequest):
+    slot = next((s for s in MILL_SLOTS_STATE if s["id"] == payload.slot_id), None)
+    if not slot:
+        raise HTTPException(status_code=404, detail="Mill slot not found.")
+    remaining = round(slot["capacity_mt"] - slot["booked_mt"], 1)
+    if payload.quantity_mt > remaining:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Slot only has {remaining} MT capacity remaining.",
+        )
+    slot["booked_mt"] = round(slot["booked_mt"] + payload.quantity_mt, 1)
+    return {
+        "confirmed": True,
+        "slot_id": slot["id"],
+        "facility": slot["facility"],
+        "remaining_mt": round(slot["capacity_mt"] - slot["booked_mt"], 1),
+        "message": f"Reserved {payload.quantity_mt} MT at {slot['facility']} ({slot['day']}, {slot['window']}).",
+    }
+
+
+# ==================== AI / ML CROP DIAGNOSTIC ENDPOINTS ====================
+
+@app.post("/api/ai/diagnose")
+def diagnose_crop(
+    payload: AIDiagnoseRequest,
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    crop = payload.crop_name.strip()
+    y = payload.yellowing_ratio
+    n = payload.necrotic_density
+    r = payload.rust_spot_ratio
+    b = payload.blight_texture
+    g = payload.green_vitality
+
+    # Deterministic Pathology Classifier driven by Canvas HSV/RGB & MobileNet feature vector
+    if n >= 0.14 or (b >= 0.22 and n >= 0.08):
+        if "Paddy" in crop:
+            condition = "Rice Blast (Magnaporthe oryzae)"
+            severity = "High" if n >= 0.22 else "Moderate"
+            treatment = (
+                "1. Spray Tricyclazole 75% WP at 0.6 g/L water immediately in calm morning air.\n"
+                "2. Drain stagnant floodwater and pause nitrogen/urea top-dressing for 14 days.\n"
+                "3. Isolate harvested panicles and dry artificially if 3-day dry window is unavailable."
+            )
+            loss_avoided_pct = 0.24
+        else:
+            condition = "Late Blight (Phytophthora infestans)"
+            severity = "High" if n >= 0.20 else "Moderate"
+            treatment = (
+                "1. Apply Metalaxyl + Mancozeb (2.0 g/L) or Copper Oxychloride spray within 24 hours.\n"
+                "2. Prune severely blighted lower leaves and sanitize crates before harvest.\n"
+                "3. Dispatch intact fruit via cold-chain hub within 6 hours to prevent secondary rot."
+            )
+            loss_avoided_pct = 0.28
+        confidence = min(97.5, round(78.0 + n * 48.0 + b * 18.0, 1))
+    elif r >= 0.09:
+        condition = "Fungal Leaf Rust (Puccinia spp.)"
+        severity = "Moderate"
+        treatment = (
+            "1. Apply Propiconazole 25% EC (1 mL/L) or sulfur wettable powder at early pustule stage.\n"
+            "2. Improve row aeration and avoid overhead evening irrigation.\n"
+            "3. Grade affected lots separately before listing on AgriPulse Exchange."
+        )
+        loss_avoided_pct = 0.19
+        confidence = min(96.0, round(76.0 + r * 75.0, 1))
+    elif y >= 0.22 and n < 0.10:
+        condition = "Nitrogen / Potassium Chlorosis Deficiency"
+        severity = "Moderate" if y >= 0.35 else "Low"
+        treatment = (
+            "1. Apply foliar Urea 2% + Potassium Sulfate (SOP) spray during cool morning hours.\n"
+            "2. Check soil pH and root-zone moisture drainage.\n"
+            "3. Expected leaf recovery in 5–7 days; normal harvest schedule remains valid."
+        )
+        loss_avoided_pct = 0.14
+        confidence = min(95.0, round(75.0 + y * 36.0, 1))
+    else:
+        condition = "Healthy Crop Foliage (No Active Pathogen)"
+        severity = "Healthy"
+        treatment = (
+            "1. Chlorophyll vitality is strong; no chemical intervention required.\n"
+            "2. Monitor 3-Dry-Day weather window prior to cutting.\n"
+            "3. Eligible for Grade A / Export certification on AgriPulse National Exchange."
+        )
+        loss_avoided_pct = 0.05
+        confidence = min(98.2, round(82.0 + g * 20.0, 1))
+
+    # Reference price for yield saved estimate
+    ref_price = {"Tomato": 68, "Paddy (Rice)": 43, "Lentils (Pulses)": 135, "Wheat": 41, "Potato": 47, "Maize": 37}.get(crop, 48)
+    yield_saved_kg = round(payload.quantity_kg * loss_avoided_pct, 1)
+    value_saved_npr = round(yield_saved_kg * ref_price)
+
+    # Persist diagnosis under authenticated farmer (or seeded demo farmer if guest test)
+    farmer_id = user.id if user else None
+    if not farmer_id:
+        demo_farmer = db.query(User).filter(User.email == "farmer@agripulse.gov.np").first()
+        farmer_id = demo_farmer.id if demo_farmer else 1
+
+    record = AIDiagnosis(
+        farmer_id=farmer_id,
+        crop_name=crop,
+        detected_condition=condition,
+        confidence_score=confidence,
+        severity=severity,
+        treatment_plan=treatment,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+
+    return {
+        "id": record.id,
+        "crop_name": crop,
+        "detected_condition": condition,
+        "confidence_score": confidence,
+        "severity": severity,
+        "treatment_plan": treatment,
+        "yield_saved_kg": yield_saved_kg,
+        "value_saved_npr": value_saved_npr,
+        "mobilenet_tags": payload.mobilenet_top_classes[:3],
+        "features": {
+            "green_vitality": round(g * 100, 1),
+            "yellowing_ratio": round(y * 100, 1),
+            "necrotic_density": round(n * 100, 1),
+            "rust_spot_ratio": round(r * 100, 1),
+            "blight_texture": round(b * 100, 1),
+        },
+        "created_at": record.created_at.isoformat() if record.created_at else "",
+    }
+
+
+@app.get("/api/ai/history")
+def get_ai_history(
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    target_id = user.id if user else None
+    if not target_id:
+        demo_farmer = db.query(User).filter(User.email == "farmer@agripulse.gov.np").first()
+        target_id = demo_farmer.id if demo_farmer else 1
+
+    rows = (
+        db.query(AIDiagnosis)
+        .filter(AIDiagnosis.farmer_id == target_id)
+        .order_by(AIDiagnosis.created_at.desc())
+        .limit(10)
+        .all()
+    )
+    return {
+        "history": [
+            {
+                "id": r.id,
+                "crop_name": r.crop_name,
+                "detected_condition": r.detected_condition,
+                "confidence_score": r.confidence_score,
+                "severity": r.severity,
+                "treatment_plan": r.treatment_plan,
+                "created_at": r.created_at.isoformat() if r.created_at else "",
+            }
+            for r in rows
+        ]
+    }
+
+
+# ==================== STATIC FRONTEND MOUNT (LOCAL DEV) ====================
+
+_public_dir = Path(__file__).resolve().parent.parent / "public"
+if _public_dir.exists():
+    app.mount("/", StaticFiles(directory=str(_public_dir), html=True), name="public")

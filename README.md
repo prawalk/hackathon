@@ -1,99 +1,87 @@
-# HarvestWindow — Post-Harvest Timing, Mill Coordination & 6-Hour Spoilage Router
+# AgriPulse National Exchange (कृषि तथा बजार सूचना प्रणाली)
 
-**HarvestWindow** is a zero-dependency static web application built with **pure HTML5, CSS3, Vanilla JavaScript, and Chart.js (CDN)** to help Nepali farming cooperatives reduce post-harvest grain and produce losses using transparent, deterministic lookup tables and village-level coordination.
-
-> **Zero build step. Zero Node/npm runtime required.** Open `index.html` directly in any browser or deploy straight to Vercel as a static site.
+**AgriPulse National Exchange** is an institutional-grade commercial Agri-Trade & Crop Intelligence Platform designed with the authoritative, data-rich structure of global portals (WHO / FAO) to connect verified Nepali farming cooperatives and commercial wholesale buyers.
 
 ---
 
-## 1. The Problem
-
-Up to one-third of harvested food is lost **after** it is ready in the field due to three coordination failures:
-1. **Cutting without a 3-day dry window:** Grains and pulses harvested right before rain or high humidity mold in storage.
-2. **Simultaneous harvest rushes at cooperative mills:** When every farmer watches the same sunny forecast, trucks queue for days outside mills and wet grain rots in transit.
-3. **Blind market routing in the first 6 hours:** Perishable vegetables deteriorate rapidly under heat, yet farmers lack quick net-profit comparisons between selling immediately at a local *Haat* market versus transporting to a cold store / regional hub.
-
----
-
-## 2. Core Modules & Deterministic Logic
-
-Instead of opaque neural networks, every verdict and chart is computed from auditable lookup tables in [`app.js`](app.js):
-
-### Module 1: Three Dry Days (Field Harvest & Drying Advisor)
-- **Inputs:** Crop (`Paddy (Rice)`, `Wheat`, `Lentils (Pulses)`, `Maize`), Field Yield (`1.0–20.0 MT`), and interactive 5-Day Weather Forecast strip (adjustable daily Rain % sliders).
-- **Logic:** Checks whether 3 consecutive days satisfy the crop's maximum rain probability (`≤ 25%–35%`) and minimum drying temperature (`≥ 21°C–25°C`).
-- **Outputs:**
-  - Color-coded verdict badge: **`HARVEST NOW`** (Green), **`WAIT 1–2 DAYS FOR DRY WINDOW`** (Amber), or **`HARVEST & DRY ARTIFICIALLY`** (Red).
-  - **Chart.js Grouped Bar Chart** comparing usable dry grain across **18 Nepali village plots** (Chitwan, Kavre, and Jhapa) under the **3-Day Rule** vs. **Traditional Fixed-Date Harvesting**.
-
-### Module 2: Mill Queue Coordinator (Staggered Harvest Scheduler)
-- **Inputs:** Daily Cooperative Mill Capacity slider (`10–50 Tons/Day`) and mode toggle (**Without Coordination** vs. **With Staggered Schedule**).
-- **Dataset:** 12 realistic Nepali farm plots (`Aarav Adhikari`, `Binita Gurung`, `Chirag Thapa`, `Deepa Shrestha`, etc.).
-- **Logic:**
-  - *Without Coordination:* Harvests cluster on Days 1–3, overflowing mill capacity and accumulating queue wait hours and wet-grain spoilage.
-  - *With Staggered Schedule:* Greedy balanced scheduler assigns each plot across a 14-day window so daily intake stays at or below mill capacity with zero queue spoilage.
-- **Outputs:** **Chart.js Bar + Threshold Line Chart** (`14-day intake` vs. red capacity line), queue KPIs, and a scrollable farmer harvest schedule table.
-
-### Module 3: The Six Hours After Harvest (Spoilage & Market Router)
-- **Inputs:** Crop (`Tomatoes`, `Leafy Greens`, `Potatoes`, `Pulses`), Ambient Temperature (`15°C–42°C`), Local *Haat* travel hours, and Cold Store / Regional Hub travel hours.
-- **Formula:**
-  - `Spoilage % = Crop Base Hourly Rate × Temperature Multiplier × Transit Hours` (cold-chain factor applied after initial 1.5h field loading on the Cold Store route).
-  - `Net Profit (NPR) = (1 - Spoilage%) × Yield (kg) × Market Price (NPR/kg) - Transport & Cold Fee (NPR)`.
-- **Outputs:** Actionable dispatch banner with exact **NPR** net profit lift and a **Chart.js Line Chart** plotting the `0–72 hour` cumulative spoilage risk curve.
-
----
-
-## 3. Built-In Demo Scenarios
-
-Use the **Demo Scenario** dropdown in the top header to synchronize all 3 modules instantly:
-
-| Scenario | Weather Pattern | Mill Pressure | Market Routing Highlight |
-| :--- | :--- | :--- | :--- |
-| **Normal Harvest Season** | Days 1–3 dry (`HARVEST NOW`) | `18 T/Day` capacity | Cold Store Hub yields higher net NPR |
-| **Incoming Monsoon / Rain Alert** | Heavy rain Days 2–5 (`HARVEST & DRY ARTIFICIALLY`) | `16 T/Day` + `16%` wet queue rot | Heat + long haul favors immediate Local Market sale |
-| **Peak Harvest Mill Bottleneck** | Days 1–2 wet, Days 3–5 dry (`WAIT 2 DAYS`) | Tight `12 T/Day` bottleneck | Cold Store Hub protects high-value Tomatoes |
-
----
-
-## 4. Project Structure
+## 1. System Architecture
 
 ```text
 hackathon/
-├── index.html      # Semantic HTML5 layout + Chart.js CDN
-├── style.css       # Responsive agri-tech UI theme (#1b4332 & #d97706)
-├── app.js          # Lookup tables, 18+12 Nepali plots, models & Chart.js
-├── vercel.json     # Static site configuration ({ "cleanUrls": true })
-└── README.md       # Project documentation
+├── api/
+│   └── index.py          # FastAPI app, SQLAlchemy ORM, JWT auth, B2B Exchange, Valuation & AI Pathology API
+├── public/
+│   ├── index.html        # Official WHO/FAO-style institutional portal, live market ticker & modals
+│   ├── style.css         # Institutional navy (#0f2942) & emerald (#047857) commercial styling
+│   └── app.js            # Auth state, B2B bids, Valuation Chart.js & TensorFlow.js MobileNet scanner
+├── requirements.txt      # fastapi, uvicorn, sqlalchemy, pydantic, passlib[bcrypt], python-jose, psycopg2-binary
+├── vercel.json           # Routes /api/* to api/index.py and serves static assets from public/
+└── README.md             # System architecture, database schema, ML pipeline & deployment docs
 ```
 
 ---
 
-## 5. Run Locally
+## 2. Database Schema (SQLAlchemy: PostgreSQL / NeonDB + SQLite Fallback)
 
-### Option A: Open Directly
-Double-click `index.html` (or open it in Chrome, Edge, Firefox, or Safari).
+- Automatically connects to **PostgreSQL / NeonDB** (`pool_pre_ping=True`) when `DATABASE_URL` is configured.
+- Falls back seamlessly to **SQLite** (`./agripulse.db` locally, `/tmp/agripulse.db` on Vercel serverless) and auto-seeds verified cooperatives, wholesale buyers, active harvest lots, hub prices, trade bids, and diagnostic reports on first boot.
 
-### Option B: Any Lightweight Static Server
+| Table | Purpose | Key Columns |
+| :--- | :--- | :--- |
+| `users` | Verified Farmers & Commercial Buyers | `id`, `full_name`, `organization_name`, `email`, `password_hash`, `role`, `district`, `citizenship_or_pan_verified`, `phone`, `created_at` |
+| `crop_listings` | Active & Sold Commercial Harvest Lots | `id`, `farmer_id`, `crop_name`, `variety`, `quantity_kg`, `asking_price_npr`, `harvest_date`, `quality_grade`, `district`, `image_data`, `status`, `created_at` |
+| `trade_offers` | B2B Direct Purchase Bids & Contracts | `id`, `listing_id`, `buyer_id`, `offered_price_npr`, `quantity_kg`, `transport_included`, `status`, `created_at` |
+| `market_prices` | Multi-Hub Daily Wholesale Rates | `id`, `crop_name`, `hub_name`, `min_price_npr`, `max_price_npr`, `modal_price_npr`, `demand_index`, `updated_at` |
+| `ai_diagnoses` | Farmer Leaf Pathology History | `id`, `farmer_id`, `crop_name`, `detected_condition`, `confidence_score`, `severity`, `treatment_plan`, `created_at` |
+
+---
+
+## 3. Core Portals & Hybrid ML Pipeline
+
+1. **Market Exchange (Farmer ↔ Buyer B2B Network)**
+   - **1-Click Demo Login** (`Login as Verified Farmer` / `Login as Commercial Buyer/Wholesaler`) or full registration via `POST /api/auth/register`.
+   - **Buyers** filter verified harvest lots by crop, district, grade, and minimum quantity, and submit direct purchase contracts (`POST /api/offers`).
+   - **Farmers** publish new harvest lots (`POST /api/listings`) with auto-suggested fair market valuation, and **Accept / Counter-Offer / Reject** incoming bids (`PATCH /api/offers/{id}`).
+
+2. **Live Crop Valuation & Price Intelligence (`GET /api/market-rates`)**
+   - Live scrolling wholesale ticker across **Kalimati, Chitwan, Jhapa, Biratnagar, and Pokhara**.
+   - Calculates fair wholesale NPR/kg by quality grade, plots a 7-day trend curve (Chart.js), ranks hubs by net realized NPR after transport & 6-hour spoilage risk, and displays the 3-Dry-Day harvest timing advisory.
+
+3. **AI Crop Doctor (`TensorFlow.js MobileNet` + `Canvas Vision` + `POST /api/ai/diagnose`)**
+   - Accepts mobile camera capture (`capture="environment"`), image upload, or quick test leaf samples.
+   - Extracts real RGB/HSV pixel features (`green_vitality`, `yellowing_ratio`, `necrotic_density`, `rust_spot_ratio`, `blight_texture`) on an HTML5 `224×224` Canvas alongside TensorFlow.js MobileNet v2 embeddings.
+   - Python pathology classifier diagnoses *Late Blight*, *Rice Blast*, *Fungal Leaf Rust*, *N/K Chlorosis*, or *Healthy Crop*, computes yield saved (`kg` & `NPR`), and persists reports in `ai_diagnoses`.
+
+4. **Post-Harvest Logistics (`GET /api/logistics`, `POST /api/logistics/book`)**
+   - District 5-day drying windows, cooperative mill queue slot reservations, and `0–72h` spoilage curves.
+
+---
+
+## 4. Run Locally
+
 ```bash
-python -m http.server 8000
+pip install -r requirements.txt
+python -m uvicorn api.index:app --reload --port 8000
 ```
-Then visit `http://localhost:8000`.
+Open `http://127.0.0.1:8000`.
+
+### Demo Accounts
+- **Verified Farmer:** `farmer@agripulse.gov.np` / `AgriPulse2026!`
+- **Commercial Buyer:** `buyer@agripulse.gov.np` / `AgriPulse2026!`
 
 ---
 
-## 6. Deploy to Vercel (Zero Configuration)
+## 5. Deploy to Vercel
 
-1. Push this repository to GitHub (`main` branch).
-2. Import the repository in [Vercel](https://vercel.com/new).
-3. Leave **Framework Preset** as `Other` and **Build Command** empty (no build step needed).
-4. Click **Deploy** — [`vercel.json`](vercel.json) enables clean URLs automatically.
+1. Push repository to GitHub (`main`).
+2. Import into [Vercel](https://vercel.com/new) and optionally add `DATABASE_URL` (PostgreSQL / NeonDB) and `JWT_SECRET_KEY` in Environment Variables.
+3. Deploy — `vercel.json` routes `/api/*` to `api/index.py` and serves `public/` statically.
 
 ---
 
-## 7. Team
+## 6. Team
 
 - Prawal Khatiwada
 - Bipin Paudel
 - Shaishab Dahal
 - Pusphak Hathi
-
