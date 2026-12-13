@@ -1058,13 +1058,18 @@ def create_listing(
         harvest_date=payload.harvest_date.strip(),
         quality_grade=payload.quality_grade.strip(),
         district=payload.district.strip(),
-        image_data=payload.image_data,
+        image_data=(payload.image_data or "").strip() or None,
         status="active",
     )
     db.add(listing)
     db.commit()
     db.refresh(listing)
-    return {"id": listing.id, "message": "Harvest lot published to National Exchange.", "status": listing.status}
+    return {
+        "id": listing.id,
+        "message": "Harvest lot published to National Exchange.",
+        "status": listing.status,
+        "image_data": listing.image_data,
+    }
 
 
 @api_router.get("/offers")

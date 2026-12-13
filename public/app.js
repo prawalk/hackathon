@@ -82,46 +82,222 @@
     'Lentils (Pulses)': 'दाल (दलहन)',
   };
 
-  const CROP_PHOTOS = {
-    'Paddy (Rice)':
-      'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=900&q=80',
-    Wheat:
-      'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=900&q=80',
-    Tomato:
-      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=80',
-    'Tomato (Local)':
-      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=80',
-    'Tomato (Tunnel)':
-      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=80',
-    'Lentils (Pulses)':
-      'https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=900&q=80',
-    'Lentils (Musuro)':
-      'https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=900&q=80',
-    Potato:
-      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80',
-    'Potato (Red)':
-      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80',
-    'Potato (White)':
-      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80',
-    Maize:
-      'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=900&q=80',
-    vegetables_default:
-      'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=900&q=80',
-    fruits_default:
-      'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80',
-    spices_default:
-      'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=900&q=80',
+  const CROP_CATEGORY_FALLBACKS = {
+    grains:
+      'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=800&q=80',
+    vegetables:
+      'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=800&q=80',
+    fruits:
+      'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=800&q=80',
+    spices:
+      'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80',
   };
 
-  function getCropPhoto(cropName) {
-    if (CROP_PHOTOS[cropName]) return CROP_PHOTOS[cropName];
-    const match = CROP_CATALOG.find((c) => c.value === cropName);
-    if (match) {
-      if (match.category === 'vegetables') return CROP_PHOTOS.vegetables_default;
-      if (match.category === 'fruits') return CROP_PHOTOS.fruits_default;
-      if (match.category === 'spices') return CROP_PHOTOS.spices_default;
+  const CROP_IMAGES = {
+    // Grains & Pulses
+    'Paddy (Rice)':
+      'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=800&q=80',
+    Wheat:
+      'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=800&q=80',
+    Maize:
+      'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=800&q=80',
+    Millet:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Finger_millet_3_11-21-02.jpg?width=640',
+    'Lentils (Musuro)':
+      'https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=800&q=80',
+    'Lentils (Pulses)':
+      'https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=800&q=80',
+    'Black Gram (Maas)':
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Black_gram.jpg?width=640',
+    Soybean:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Soybeans.jpg?width=640',
+    'Mustard Seed':
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Mustard.png?width=640',
+
+    // Vegetables
+    Tomato:
+      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80',
+    'Tomato (Local)':
+      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80',
+    'Tomato (Tunnel)':
+      'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=800&q=80',
+    Potato:
+      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=800&q=80',
+    'Potato (Red)':
+      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=800&q=80',
+    'Potato (White)':
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Patates.jpg?width=640',
+    Onion:
+      'https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=800&q=80',
+    'Onion (Dry)':
+      'https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=800&q=80',
+    Cauliflower:
+      'https://images.unsplash.com/photo-1568584711075-3d021a7c3ca3?auto=format&fit=crop&w=800&q=80',
+    Cabbage:
+      'https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?auto=format&fit=crop&w=800&q=80',
+    Carrot:
+      'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=800&q=80',
+    Radish:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Radish_3371103037_4ab07db0bf_o.jpg?width=640',
+    'Brinjal (Eggplant)':
+      'https://images.unsplash.com/photo-1615484477778-ca3b77940c25?auto=format&fit=crop&w=800&q=80',
+    'Bitter Gourd':
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Momordica_charantia_charantia_-_amantedarmanin_-_133139850.jpeg?width=640',
+    'Bottle Gourd':
+      'https://upload.wikimedia.org/wikipedia/commons/a/a2/Courge_encore_verte.jpg',
+    'Sponge Gourd':
+      'https://upload.wikimedia.org/wikipedia/commons/7/7d/Luffa_aegyptica.jpg',
+    Pumpkin:
+      'https://images.unsplash.com/photo-1570586437263-ab629fccc818?auto=format&fit=crop&w=800&q=80',
+    'Okra (Lady Finger)':
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Hong_Kong_Okra_Aug_25_2012.JPG?width=640',
+    'Green Peas':
+      'https://images.unsplash.com/photo-1587735243615-c03f25aaff15?auto=format&fit=crop&w=800&q=80',
+    'French Beans':
+      'https://images.unsplash.com/photo-1567375698348-5d9d5ae99de0?auto=format&fit=crop&w=800&q=80',
+    Cowpea:
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Black-eyed_peas_close_up.jpg?width=640',
+    Cucumber:
+      'https://images.unsplash.com/photo-1604977042946-1eecc30f269e?auto=format&fit=crop&w=800&q=80',
+    'Chayote (Iskus)':
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Chayote_BNC.jpg?width=640',
+    Broccoli:
+      'https://images.unsplash.com/photo-1459411621453-7b03977f4bfc?auto=format&fit=crop&w=800&q=80',
+    Spinach:
+      'https://images.unsplash.com/photo-1576045057995-568f588f82fb?auto=format&fit=crop&w=800&q=80',
+    'Broad Leaf Mustard':
+      'https://upload.wikimedia.org/wikipedia/commons/4/42/Brassica_juncea_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-168.jpg',
+    'Mushroom (Button/Kanya)':
+      'https://upload.wikimedia.org/wikipedia/commons/0/01/ChampignonMushroom.jpg',
+    Capsicum:
+      'https://images.unsplash.com/photo-1563565375-f3fdfdbefa83?auto=format&fit=crop&w=800&q=80',
+
+    // Fruits
+    'Apple (Jumla/Mustang)':
+      'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&w=800&q=80',
+    'Orange (Nepali)':
+      'https://images.unsplash.com/photo-1547514701-42782101795e?auto=format&fit=crop&w=800&q=80',
+    Banana:
+      'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=800&q=80',
+    Mango:
+      'https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&w=800&q=80',
+    Papaya:
+      'https://images.unsplash.com/photo-1517282009859-f000ec3b26fe?auto=format&fit=crop&w=800&q=80',
+    Kiwi:
+      'https://images.unsplash.com/photo-1585059895524-72359e06133a?auto=format&fit=crop&w=800&q=80',
+    Avocado:
+      'https://images.unsplash.com/photo-1523049673857-eb18f1d7b578?auto=format&fit=crop&w=800&q=80',
+    Pomegranate:
+      'https://images.unsplash.com/photo-1615485925600-97237c4fc1ec?auto=format&fit=crop&w=800&q=80',
+    Lime:
+      'https://images.unsplash.com/photo-1590502593747-42a996133562?auto=format&fit=crop&w=800&q=80',
+
+    // Spices & Herbs
+    Ginger:
+      'https://images.unsplash.com/photo-1615485500704-8e990f9900f7?auto=format&fit=crop&w=800&q=80',
+    Garlic:
+      'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=800&q=80',
+    'Green Chilli':
+      'https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=800&q=80',
+    'Akbare Chilli':
+      'https://commons.wikimedia.org/wiki/Special:FilePath/Habanero_closeup_edit2.jpg?width=640',
+    'Cardamom (Alaichi)':
+      'https://commons.wikimedia.org/wiki/Special:FilePath/BlackCardamom.jpg?width=640',
+    Turmeric:
+      'https://images.unsplash.com/photo-1615485500834-bc10199bc727?auto=format&fit=crop&w=800&q=80',
+    Coriander:
+      'https://upload.wikimedia.org/wikipedia/commons/1/13/Coriandrum_sativum_-_K%C3%B6hler%E2%80%93s_Medizinal-Pflanzen-193.jpg',
+  };
+
+  function getCategoryFallback(cropName) {
+    const clean = String(cropName || '').toLowerCase();
+    const catItem = CROP_CATALOG.find(
+      (c) => c.value.toLowerCase() === clean || clean.indexOf(c.value.split(' ')[0].toLowerCase()) !== -1
+    );
+    if (catItem && CROP_CATEGORY_FALLBACKS[catItem.category]) {
+      return CROP_CATEGORY_FALLBACKS[catItem.category];
     }
-    return CROP_PHOTOS['Paddy (Rice)'];
+    if (clean.indexOf('chilli') !== -1 || clean.indexOf('chilly') !== -1 || clean.indexOf('garlic') !== -1 || clean.indexOf('ginger') !== -1) {
+      return CROP_CATEGORY_FALLBACKS.spices;
+    }
+    if (clean.indexOf('tomato') !== -1 || clean.indexOf('potato') !== -1 || clean.indexOf('cauli') !== -1 || clean.indexOf('onion') !== -1 || clean.indexOf('cabbage') !== -1) {
+      return CROP_CATEGORY_FALLBACKS.vegetables;
+    }
+    return CROP_CATEGORY_FALLBACKS.grains;
+  }
+
+  function getCropImage(cropName, uploadedImage) {
+    if (uploadedImage && typeof uploadedImage === 'string' && uploadedImage.trim()) {
+      return uploadedImage.trim();
+    }
+    const raw = String(cropName || '').trim();
+    if (!raw) return CROP_CATEGORY_FALLBACKS.grains;
+    if (CROP_IMAGES[raw]) return CROP_IMAGES[raw];
+
+    const lower = raw.toLowerCase();
+    const entries = Object.entries(CROP_IMAGES);
+    for (let i = 0; i < entries.length; i++) {
+      if (entries[i][0].toLowerCase() === lower) return entries[i][1];
+    }
+
+    // Partial / Kalimati commodity name matching (e.g. "Cauli Local", "Chilly Green", "Potato White")
+    const aliasRules = [
+      ['cauli', 'Cauliflower'],
+      ['chilly', 'Green Chilli'],
+      ['chilli', 'Green Chilli'],
+      ['tunnel', 'Tomato (Tunnel)'],
+      ['tomato', 'Tomato (Local)'],
+      ['potato red', 'Potato (Red)'],
+      ['potato white', 'Potato (White)'],
+      ['potato', 'Potato (Red)'],
+      ['peas', 'Green Peas'],
+      ['bean', 'French Beans'],
+      ['mustard green', 'Broad Leaf Mustard'],
+      ['mustard', 'Mustard Seed'],
+      ['paddy', 'Paddy (Rice)'],
+      ['rice', 'Paddy (Rice)'],
+      ['lentil', 'Lentils (Musuro)'],
+    ];
+    for (let i = 0; i < aliasRules.length; i++) {
+      if (lower.indexOf(aliasRules[i][0]) !== -1 && CROP_IMAGES[aliasRules[i][1]]) {
+        return CROP_IMAGES[aliasRules[i][1]];
+      }
+    }
+
+    for (let i = 0; i < entries.length; i++) {
+      const baseWord = entries[i][0].split('(')[0].trim().toLowerCase();
+      if (baseWord && lower.indexOf(baseWord) !== -1) {
+        return entries[i][1];
+      }
+    }
+
+    return getCategoryFallback(raw);
+  }
+
+  function compressLotImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const maxWidth = 640;
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+        URL.revokeObjectURL(url);
+        resolve(dataUrl);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Could not load selected image.'));
+      };
+      img.src = url;
+    });
   }
 
   function getCropDisplayName(cropValue, lang = state.lang) {
@@ -432,6 +608,7 @@
     priceChart: null,
     activeTimingSlotId: 'MS-01',
     postFormOpen: false,
+    pendingLotImageData: null,
   };
 
   // ==================== HELPERS ====================
@@ -771,17 +948,22 @@
                     (isNe ? 'लट रद्द गर्नुहोस्' : 'Cancel Lot') +
                     '</button>'
                   : '';
+              const lotImgSrc = getCropImage(lot.crop_name, lot.image_data);
+              const lotFallback = getCategoryFallback(lot.crop_name);
               return (
                 '<div class="my-lot-row">' +
-                  '<div class="lot-row-meta">' +
-                    '<strong>' + cropLabel + '</strong>' +
-                    '<span>' +
-                      Number(lot.quantity_kg).toLocaleString('en-US') +
-                      ' kg · NPR ' +
-                      Number(lot.asking_price_npr).toFixed(1) +
-                      '/kg · ' +
-                      lot.district +
-                    '</span>' +
+                  '<div class="lot-row-left">' +
+                    '<img src="' + lotImgSrc + '" alt="' + cropLabel + '" loading="lazy" class="lot-thumb-48" onerror="this.onerror=null;this.src=\'' + lotFallback + '\'" />' +
+                    '<div class="lot-row-meta">' +
+                      '<strong>' + cropLabel + '</strong>' +
+                      '<span>' +
+                        Number(lot.quantity_kg).toLocaleString('en-US') +
+                        ' kg · NPR ' +
+                        Number(lot.asking_price_npr).toFixed(1) +
+                        '/kg · ' +
+                        lot.district +
+                      '</span>' +
+                    '</div>' +
                   '</div>' +
                   '<div class="lot-row-actions">' +
                     '<span class="status-pill ' + pillClass + '">' + statusLabel + '</span>' +
@@ -823,6 +1005,13 @@
           '</div>' +
           '<div class="form-field"><label for="postQty">' + (isNe ? 'परिमाण (के.जी.)' : 'Quantity (kg)') + '</label><input type="number" id="postQty" value="2000" min="100" required /></div>' +
           '<div class="form-field"><label for="postPrice">' + (isNe ? 'मूल्य (रू/के.जी.)' : 'Price (NPR/kg)') + '</label><input type="number" id="postPrice" value="44" step="0.5" min="1" required /></div>' +
+          '<div class="form-field form-field-photo">' +
+            '<label for="lotImageInput">' + (isNe ? 'बालीको फोटो (ऐच्छिक)' : 'Harvest Photo (Optional)') + '</label>' +
+            '<div class="lot-photo-upload-row">' +
+              '<input type="file" accept="image/*" id="lotImageInput" />' +
+              '<img id="lotImagePreview" class="lot-upload-preview' + (state.pendingLotImageData ? '' : ' hidden') + '" src="' + (state.pendingLotImageData || '') + '" alt="Harvest preview" />' +
+            '</div>' +
+          '</div>' +
           '<button type="submit" class="btn btn-navy">' + (isNe ? 'लट प्रकाशित गर्नुहोस्' : 'Publish Lot') + '</button>' +
         '</form>' +
         '<div class="my-lots-section">' +
@@ -846,11 +1035,38 @@
         state.postFormOpen = !form.classList.contains('hidden');
       });
 
+      const lotImageInput = document.getElementById('lotImageInput');
+      if (lotImageInput) {
+        lotImageInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          const previewEl = document.getElementById('lotImagePreview');
+          if (!file) {
+            state.pendingLotImageData = null;
+            if (previewEl) {
+              previewEl.src = '';
+              previewEl.classList.add('hidden');
+            }
+            return;
+          }
+          try {
+            const compressed = await compressLotImage(file);
+            state.pendingLotImageData = compressed;
+            if (previewEl) {
+              previewEl.src = compressed;
+              previewEl.classList.remove('hidden');
+            }
+          } catch (_err) {
+            showToast(isNe ? 'फोटो पढ्न सकिएन।' : 'Unable to process selected photo.');
+          }
+        });
+      }
+
       document.getElementById('farmerPostForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const crop = document.getElementById('postCrop').value;
         const qty = Number(document.getElementById('postQty').value);
         const price = Number(document.getElementById('postPrice').value);
+        const uploadedImage = state.pendingLotImageData || null;
 
         try {
           await apiFetch('/api/listings', {
@@ -863,8 +1079,10 @@
               harvest_date: '2026-12-13',
               quality_grade: 'Grade A',
               district: state.user.district || 'Chitwan',
+              image_data: uploadedImage,
             }),
           });
+          state.pendingLotImageData = null;
           await Promise.all([loadListings(), loadMyListings()]);
         } catch (_err) {
           FALLBACK_LISTINGS.unshift({
@@ -880,8 +1098,10 @@
             harvest_date: '2026-12-13',
             quality_grade: 'Grade A',
             district: state.user.district || 'Chitwan',
+            image_data: uploadedImage,
             status: 'active',
           });
+          state.pendingLotImageData = null;
           await Promise.all([loadListings(), loadMyListings()]);
         }
         showToast(isNe ? 'बाली लट बजारमा प्रकाशित भयो।' : 'Harvest lot published to Marketplace.');
@@ -1013,13 +1233,14 @@
     }
 
     state.listings.forEach((item) => {
-      const photo = getCropPhoto(item.crop_name);
+      const photo = getCropImage(item.crop_name, item.image_data);
+      const fallbackPhoto = getCategoryFallback(item.crop_name);
       const displayCrop = getCropDisplayName(item.crop_name);
       const card = document.createElement('article');
       card.className = 'harvest-card';
 
       card.innerHTML =
-        '<img src="' + photo + '" alt="' + displayCrop + '" class="harvest-photo" loading="lazy" />' +
+        '<img src="' + photo + '" alt="' + displayCrop + '" class="lot-card-img" loading="lazy" onerror="this.onerror=null;this.src=\'' + fallbackPhoto + '\'" />' +
         '<div class="harvest-body">' +
           '<div class="harvest-top">' +
             '<div>' +
@@ -1146,8 +1367,15 @@
     liveBody.innerHTML = '';
     kalimatiItems.forEach((row) => {
       const tr = document.createElement('tr');
+      const rowImg = getCropImage(row.commodity);
+      const rowFallback = getCategoryFallback(row.commodity);
       tr.innerHTML =
-        '<td><strong>' + row.commodity + '</strong></td>' +
+        '<td>' +
+          '<div class="market-commodity-cell">' +
+            '<img src="' + rowImg + '" alt="' + row.commodity + '" loading="lazy" class="lot-thumb-48" onerror="this.onerror=null;this.src=\'' + rowFallback + '\'" />' +
+            '<strong>' + row.commodity + '</strong>' +
+          '</div>' +
+        '</td>' +
         '<td>' + (row.unit || 'KG') + '</td>' +
         '<td class="num">' + Number(row.min_npr).toFixed(1) + '</td>' +
         '<td class="num">' + Number(row.max_npr).toFixed(1) + '</td>' +
