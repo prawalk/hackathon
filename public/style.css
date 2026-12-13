@@ -65,10 +65,17 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+img,
+svg,
+canvas {
+  max-width: 100%;
+}
+
 .container {
   max-width: 1240px;
+  width: 100%;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 clamp(12px, 3vw, 24px);
 }
 
 .hidden {
@@ -124,6 +131,7 @@ body {
   justify-content: space-between;
   gap: 16px;
   flex: 1;
+  min-width: 0;
 }
 
 .brand {
@@ -400,7 +408,7 @@ body {
   background-size: cover;
   background-position: center;
   color: var(--on-accent);
-  padding: 56px 0;
+  padding: clamp(32px, 5vw, 64px) 0;
 }
 
 .hero-content {
@@ -417,7 +425,7 @@ body {
 
 .hero-content h1 {
   margin: 0 0 12px;
-  font-size: 2.25rem;
+  font-size: clamp(1.45rem, 2.8vw, 2.35rem);
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -425,7 +433,7 @@ body {
 
 .hero-content p {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: clamp(0.94rem, 1.3vw, 1.08rem);
   color: rgba(255, 255, 255, 0.9);
   max-width: 660px;
 }
@@ -441,8 +449,8 @@ body {
 }
 
 .section-body {
-  padding-top: 40px;
-  padding-bottom: 64px;
+  padding-top: clamp(24px, 3.5vw, 44px);
+  padding-bottom: clamp(40px, 5vw, 68px);
 }
 
 .section-intro {
@@ -459,7 +467,7 @@ body {
 .section-intro h1,
 .timing-head h1 {
   margin: 0 0 8px;
-  font-size: 1.95rem;
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
   line-height: 1.25;
   font-weight: 700;
   color: var(--navy);
@@ -549,7 +557,7 @@ body {
 
 .toolbar-title h2 {
   margin: 0 0 4px;
-  font-size: 1.65rem;
+  font-size: clamp(1.28rem, 2vw, 1.65rem);
   font-weight: 700;
   color: var(--navy);
 }
@@ -751,7 +759,7 @@ body {
 }
 
 .price-figure {
-  font-size: 2.2rem;
+  font-size: clamp(1.55rem, 3vw, 2.2rem);
   font-weight: 700;
   color: var(--emerald);
   line-height: 1.2;
@@ -771,7 +779,7 @@ body {
 
 .chart-container {
   position: relative;
-  height: 290px;
+  height: clamp(220px, 30vw, 310px);
   width: 100%;
 }
 
@@ -1246,32 +1254,35 @@ body {
   gap: 12px;
 }
 
-@media (max-width: 1024px) {
-  .cards-grid-3,
-  .valuation-grid,
-  .farmer-post-form {
-    grid-template-columns: 1fr 1fr;
+/* Large / Wide Desktops & 4K Displays (1536px and up) */
+@media (min-width: 1536px) {
+  .container {
+    max-width: 1440px;
+    padding: 0 32px;
   }
 
-  .navbar-inner {
-    flex-wrap: wrap;
-    padding: 12px 0;
+  .cards-grid-3 {
+    gap: 28px;
+  }
+
+  .valuation-grid {
+    grid-template-columns: 420px minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .chart-container {
+    height: 340px;
   }
 }
 
-@media (max-width: 768px) {
-  .container {
-    padding: 0 16px;
-  }
-
-  .mobile-menu-btn {
-    display: inline-flex;
-  }
-
+/* Standard & High-DPI Laptops (1025px - 1280px) */
+@media (min-width: 1025px) and (max-width: 1280px) {
   .navbar-inner {
-    flex-wrap: wrap;
-    min-height: 64px;
-    padding: 10px 0;
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 9px;
   }
 
   .brand-title {
@@ -1280,6 +1291,56 @@ body {
 
   .brand-sub {
     font-size: 0.72rem;
+  }
+
+  .nav-collapse {
+    gap: 10px;
+  }
+
+  .nav-links {
+    gap: 4px;
+  }
+
+  .nav-link {
+    padding: 8px 10px;
+    font-size: 0.86rem;
+  }
+
+  .nav-actions {
+    gap: 8px;
+  }
+
+  .theme-btn,
+  .lang-btn {
+    padding: 6px 9px;
+    font-size: 0.8rem;
+  }
+
+  .auth-nav-btns .btn {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+
+  .valuation-grid {
+    grid-template-columns: 330px minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .farmer-post-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tablets Portrait & Landscape (769px - 1024px) and collapsible nav below 1024px */
+@media (max-width: 1024px) {
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .navbar-inner {
+    flex-wrap: wrap;
+    min-height: 68px;
+    padding: 10px 0;
   }
 
   .nav-collapse {
@@ -1310,8 +1371,32 @@ body {
 
   .nav-actions {
     flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .cards-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .valuation-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .farmer-post-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Large Phones & Phablets (481px - 768px) */
+@media (max-width: 768px) {
+  .brand-title {
+    font-size: 0.96rem;
+  }
+
+  .brand-sub {
+    font-size: 0.72rem;
   }
 
   .auth-nav-btns,
@@ -1350,21 +1435,40 @@ body {
     flex-direction: column;
   }
 
-  .hero-banner {
-    padding: 36px 0;
+  #leafCanvas {
+    margin: 0 auto;
+    width: 224px;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
   }
 
-  .hero-content h1 {
-    font-size: 1.65rem;
+  .harvest-photo {
+    height: 180px;
   }
 
   .card {
     padding: 18px;
   }
 
+  .bulletin-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bulletin-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .bulletin-table {
+    min-width: 520px;
+  }
+
   .modal-card {
     width: 92vw;
     max-height: 90vh;
+    max-height: 90dvh;
     overflow-y: auto;
     padding: 20px;
   }
@@ -1373,5 +1477,76 @@ body {
     left: 16px;
     right: 16px;
     bottom: 16px;
+  }
+}
+
+/* Compact Smartphones (361px - 480px) */
+@media (max-width: 480px) {
+  .brand-mark {
+    width: 10px;
+    height: 28px;
+  }
+
+  .brand-title {
+    font-size: 0.9rem;
+  }
+
+  .brand-sub {
+    font-size: 0.68rem;
+  }
+
+  .harvest-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .harvest-footer .btn {
+    width: 100%;
+  }
+
+  .sample-actions {
+    width: 100%;
+  }
+
+  .sample-actions .btn {
+    flex: 1 1 120px;
+  }
+
+  .price-highlight {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hub-badge-box {
+    width: 100%;
+  }
+
+  .market-type-switch {
+    width: 100%;
+  }
+
+  .market-type-switch .lang-btn {
+    flex: 1;
+    text-align: center;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-card {
+    width: 95vw;
+    padding: 16px;
+  }
+}
+
+/* Ultra-Small Screens (360px and below) */
+@media (max-width: 360px) {
+  .brand-sub {
+    display: none;
+  }
+
+  .auth-nav-btns .btn {
+    flex: 1 1 100%;
   }
 }

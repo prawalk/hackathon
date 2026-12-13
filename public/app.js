@@ -1231,7 +1231,7 @@
   }
 
   async function init() {
-    // Mobile Hamburger Toggle
+    // Mobile Hamburger Toggle & Responsive Resize Sync
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const navCollapse = document.getElementById('navCollapse');
     if (mobileMenuBtn && navCollapse) {
@@ -1240,6 +1240,15 @@
         mobileMenuBtn.setAttribute('aria-expanded', String(isOpen));
       });
     }
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 1024) closeMobileMenu();
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (state.priceChart) state.priceChart.resize();
+      }, 120);
+    });
 
     // Nav Links
     document.querySelectorAll('.nav-link').forEach((btn) => {
