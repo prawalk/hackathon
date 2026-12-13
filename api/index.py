@@ -110,7 +110,7 @@ class CropListing(Base):
     quality_grade = Column(String(40), nullable=False)  # 'Grade A' | 'Export' | 'Standard'
     district = Column(String(80), nullable=False, index=True)
     image_data = Column(Text, nullable=True)
-    status = Column(String(20), default="active", nullable=False)  # 'active' | 'sold'
+    status = Column(String(20), default="active", nullable=False)  # 'active' | 'sold' | 'cancelled'
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     farmer = relationship("User", back_populates="listings")
@@ -778,13 +778,43 @@ def get_me(user: User = Depends(get_required_user)):
 # [GROUP 6: B2B MARKETPLACE & TRADE CONTRACT ENGINE]
 # Contribution: Powers verified harvest lot publishing, filtering, buyer purchase bids, and farmer offer settlements.
 
+def _serialize_listing(item: CropListing) -> dict:
+    weather = DISTRICT_WEATHER.get(item.district, DISTRICT_WEATHER["Chitwan"])
+    dry_cert = (
+        "3-Dry-Day Certified"
+        if weather["status"] == "green"
+        else ("Dryer Assisted" if weather["status"] == "red" else "Scheduled Dry Window")
+    )
+    pending_offers = sum(1 for o in item.offers if o.status == "pending")
+    return {
+        "id": item.id,
+        "farmer_id": item.farmer_id,
+        "farmer_name": item.farmer.full_name,
+        "organization_name": item.farmer.organization_name,
+        "verified": item.farmer.citizenship_or_pan_verified,
+        "crop_name": item.crop_name,
+        "variety": item.variety,
+        "quantity_kg": item.quantity_kg,
+        "asking_price_npr": item.asking_price_npr,
+        "harvest_date": item.harvest_date,
+        "quality_grade": item.quality_grade,
+        "district": item.district,
+        "status": item.status,
+        "dry_certification": dry_cert,
+        "dry_status": weather["status"],
+        "pending_offers": pending_offers,
+        "total_offers": len(item.offers),
+        "image_data": item.image_data,
+    }
+
+
 @api_router.get("/listings")
 def get_listings(
     crop: Optional[str] = Query(default=None),
     district: Optional[str] = Query(default=None),
     grade: Optional[str] = Query(default=None),
     min_qty: Optional[float] = Query(default=None),
-    status: str = Query(default="all"),
+    status: str = Query(default="active"),
     mine: bool = Query(default=False),
     user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -799,45 +829,59 @@ def get_listings(
         query = query.filter(CropListing.quality_grade == grade)
     if min_qty is not None and min_qty > 0:
         query = query.filter(CropListing.quantity_kg >= min_qty)
-    if status != "all":
-        query = query.filter(CropListing.status == status)
     if mine:
         if not user:
             raise HTTPException(status_code=401, detail="Sign in to view your listings.")
         query = query.filter(CropListing.farmer_id == user.id)
+        if status and status != "all":
+            query = query.filter(CropListing.status == status)
+    else:
+        # Public marketplace only shows active lots so cancelled/sold lots disappear immediately
+        query = query.filter(CropListing.status == "active")
 
     rows = query.order_by(CropListing.created_at.desc()).all()
-    result = []
-    for item in rows:
-        weather = DISTRICT_WEATHER.get(item.district, DISTRICT_WEATHER["Chitwan"])
-        dry_cert = (
-            "3-Dry-Day Certified"
-            if weather["status"] == "green"
-            else ("Dryer Assisted" if weather["status"] == "red" else "Scheduled Dry Window")
-        )
-        pending_offers = sum(1 for o in item.offers if o.status == "pending")
-        result.append({
-            "id": item.id,
-            "farmer_id": item.farmer_id,
-            "farmer_name": item.farmer.full_name,
-            "organization_name": item.farmer.organization_name,
-            "verified": item.farmer.citizenship_or_pan_verified,
-            "crop_name": item.crop_name,
-            "variety": item.variety,
-            "quantity_kg": item.quantity_kg,
-            "asking_price_npr": item.asking_price_npr,
-            "harvest_date": item.harvest_date,
-            "quality_grade": item.quality_grade,
-            "district": item.district,
-            "status": item.status,
-            "dry_certification": dry_cert,
-            "dry_status": weather["status"],
-            "pending_offers": pending_offers,
-            "total_offers": len(item.offers),
-            "image_data": item.image_data,
-        })
+    return {"listings": [_serialize_listing(item) for item in rows]}
 
-    return {"listings": result}
+
+@api_router.get("/my-listings")
+def get_my_listings(
+    user: User = Depends(get_required_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(CropListing)
+        .filter(CropListing.farmer_id == user.id)
+        .order_by(CropListing.created_at.desc())
+        .all()
+    )
+    return {"listings": [_serialize_listing(item) for item in rows]}
+
+
+@api_router.post("/listings/{listing_id}/cancel")
+def cancel_listing(
+    listing_id: int,
+    user: User = Depends(get_required_user),
+    db: Session = Depends(get_db),
+):
+    listing = db.query(CropListing).filter(CropListing.id == listing_id).first()
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found.")
+    if listing.farmer_id != user.id:
+        raise HTTPException(status_code=403, detail="You are not authorized to cancel this harvest lot.")
+    if listing.status == "sold":
+        raise HTTPException(status_code=400, detail="Cannot cancel a lot that has already been sold.")
+
+    listing.status = "cancelled"
+    for offer in listing.offers:
+        if offer.status == "pending":
+            offer.status = "cancelled"
+
+    db.commit()
+    return {
+        "message": "Lot cancelled successfully",
+        "listing_id": listing_id,
+        "status": "cancelled",
+    }
 
 
 @api_router.post("/listings")

@@ -369,6 +369,16 @@ canvas {
   background: var(--bg-page);
 }
 
+.btn-danger {
+  background: var(--red);
+  color: #ffffff;
+  border-color: var(--red);
+}
+
+.btn-danger:hover {
+  opacity: 0.9;
+}
+
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -544,6 +554,69 @@ canvas {
   border-radius: 8px;
   padding: 12px 16px;
   font-size: 0.92rem;
+}
+
+.my-lots-section {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.my-lots-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.my-lots-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.my-lots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.my-lot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.lot-row-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.92rem;
+}
+
+.lot-row-meta strong {
+  color: var(--navy);
+}
+
+.lot-row-meta span {
+  font-size: 0.85rem;
+  color: var(--slate);
+}
+
+.lot-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .marketplace-toolbar {
@@ -1449,6 +1522,19 @@ canvas {
 
   .card {
     padding: 18px;
+  }
+
+  .my-lot-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lot-row-actions {
+    justify-content: space-between;
+  }
+
+  .lot-row-actions .btn-danger {
+    min-height: 44px;
   }
 
   .bulletin-head {

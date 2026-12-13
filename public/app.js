@@ -414,6 +414,7 @@
     token: localStorage.getItem(TOKEN_KEY) || null,
     user: null,
     listings: FALLBACK_LISTINGS.map((x) => ({ ...x })),
+    myListings: [],
     offers: [
       {
         id: 501,
@@ -669,6 +670,7 @@
     document.getElementById('signOutBtn').addEventListener('click', () => {
       state.token = null;
       state.user = null;
+      state.myListings = [];
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
       renderAuthHeader();
@@ -687,6 +689,7 @@
     renderAuthHeader();
     renderRoleActionPanel();
     loadListings();
+    loadMyListings();
     loadOffers();
   }
 
@@ -742,6 +745,54 @@
     if (state.user.role === 'farmer') {
       const prevPostCropEl = document.getElementById('postCrop');
       const prevPostCropVal = prevPostCropEl ? prevPostCropEl.value : 'Paddy (Rice)';
+
+      const myLotsHtml = state.myListings.length
+        ? state.myListings
+            .map((lot) => {
+              const cropLabel = getCropDisplayName(lot.crop_name);
+              const statusKey = (lot.status || 'active').toLowerCase();
+              const pillClass =
+                statusKey === 'active'
+                  ? 'pill-green'
+                  : statusKey === 'sold'
+                  ? 'pill-amber'
+                  : 'pill-red';
+              const statusLabel =
+                statusKey === 'active'
+                  ? isNe ? 'सक्रिय' : 'Active'
+                  : statusKey === 'sold'
+                  ? isNe ? 'बिक्री भयो' : 'Sold'
+                  : isNe ? 'रद्द गरियो' : 'Cancelled';
+              const cancelBtn =
+                statusKey === 'active'
+                  ? '<button type="button" class="btn btn-sm btn-danger cancel-lot-btn" data-id="' +
+                    lot.id +
+                    '">' +
+                    (isNe ? 'लट रद्द गर्नुहोस्' : 'Cancel Lot') +
+                    '</button>'
+                  : '';
+              return (
+                '<div class="my-lot-row">' +
+                  '<div class="lot-row-meta">' +
+                    '<strong>' + cropLabel + '</strong>' +
+                    '<span>' +
+                      Number(lot.quantity_kg).toLocaleString('en-US') +
+                      ' kg · NPR ' +
+                      Number(lot.asking_price_npr).toFixed(1) +
+                      '/kg · ' +
+                      lot.district +
+                    '</span>' +
+                  '</div>' +
+                  '<div class="lot-row-actions">' +
+                    '<span class="status-pill ' + pillClass + '">' + statusLabel + '</span>' +
+                    cancelBtn +
+                  '</div>' +
+                '</div>'
+              );
+            })
+            .join('')
+        : '<p class="muted-text">' + (isNe ? 'तपाईंले अहिलेसम्म कुनै लट प्रकाशित गर्नुभएको छैन।' : 'You have not published any harvest lots yet.') + '</p>';
+
       const incoming = state.offers.filter((o) => o.status === 'pending');
       const offersHtml = incoming.length
         ? incoming
@@ -774,6 +825,13 @@
           '<div class="form-field"><label for="postPrice">' + (isNe ? 'मूल्य (रू/के.जी.)' : 'Price (NPR/kg)') + '</label><input type="number" id="postPrice" value="44" step="0.5" min="1" required /></div>' +
           '<button type="submit" class="btn btn-navy">' + (isNe ? 'लट प्रकाशित गर्नुहोस्' : 'Publish Lot') + '</button>' +
         '</form>' +
+        '<div class="my-lots-section">' +
+          '<div class="my-lots-head">' +
+            '<h3>' + (isNe ? 'मेरा प्रकाशित लटहरू' : 'My Published Lots') + '</h3>' +
+            '<span class="muted-text">' + state.myListings.length + (isNe ? ' लट' : ' total') + '</span>' +
+          '</div>' +
+          '<div class="my-lots-list">' + myLotsHtml + '</div>' +
+        '</div>' +
         '<div class="offers-list-compact">' + offersHtml + '</div>';
 
       populateCropDropdowns(state.lang);
@@ -807,7 +865,7 @@
               district: state.user.district || 'Chitwan',
             }),
           });
-          await loadListings();
+          await Promise.all([loadListings(), loadMyListings()]);
         } catch (_err) {
           FALLBACK_LISTINGS.unshift({
             id: Date.now(),
@@ -824,11 +882,14 @@
             district: state.user.district || 'Chitwan',
             status: 'active',
           });
-          await loadListings();
+          await Promise.all([loadListings(), loadMyListings()]);
         }
         showToast(isNe ? 'बाली लट बजारमा प्रकाशित भयो।' : 'Harvest lot published to Marketplace.');
       });
 
+      panel.querySelectorAll('.cancel-lot-btn').forEach((btn) => {
+        btn.addEventListener('click', () => cancelMyLot(Number(btn.getAttribute('data-id'))));
+      });
       panel.querySelectorAll('.accept-offer-btn').forEach((btn) => {
         btn.addEventListener('click', () => respondOffer(Number(btn.getAttribute('data-id')), 'accept'));
       });
@@ -849,13 +910,54 @@
       '</div>';
   }
 
+  async function loadMyListings() {
+    if (!state.user || state.user.role !== 'farmer') {
+      state.myListings = [];
+      return;
+    }
+    try {
+      const data = await apiFetch('/api/my-listings');
+      state.myListings = data.listings || [];
+    } catch (_err) {
+      state.myListings = FALLBACK_LISTINGS.filter((item) => item.farmer_id === state.user.id);
+    }
+    renderRoleActionPanel();
+  }
+
+  async function cancelMyLot(listingId) {
+    const isNe = state.lang === 'ne';
+    const confirmMsg = isNe
+      ? 'के तपाईं यो बाली लट रद्द गर्न निश्चित हुनुहुन्छ?'
+      : 'Are you sure you want to cancel this harvest lot?';
+    if (!window.confirm(confirmMsg)) return;
+
+    try {
+      await apiFetch('/api/listings/' + listingId + '/cancel', { method: 'POST' });
+    } catch (err) {
+      if (!isStaticServerMissingApi(err)) {
+        showToast(err.message);
+        return;
+      }
+      const fb = FALLBACK_LISTINGS.find((l) => l.id === listingId);
+      if (fb) fb.status = 'cancelled';
+      state.offers.forEach((o) => {
+        if (o.listing_id === listingId && o.status === 'pending') {
+          o.status = 'cancelled';
+        }
+      });
+    }
+
+    showToast(isNe ? 'बाली लट सफलतापूर्वक रद्द गरियो।' : 'Lot cancelled successfully');
+    await Promise.all([loadMyListings(), loadListings(), loadOffers()]);
+  }
+
   async function respondOffer(offerId, action) {
     try {
       await apiFetch('/api/offers/' + offerId, {
         method: 'PATCH',
         body: JSON.stringify({ action }),
       });
-      await Promise.all([loadListings(), loadOffers()]);
+      await Promise.all([loadListings(), loadMyListings(), loadOffers()]);
     } catch (_err) {
       const target = state.offers.find((o) => o.id === offerId);
       if (target) target.status = action === 'accept' ? 'accepted' : 'rejected';
@@ -1686,7 +1788,7 @@
     applyLanguage();
     initMobileNet();
     drawSampleLeaf('blight', false);
-    await Promise.all([loadListings(), loadOffers(), loadMarketValuation(), loadHarvestTiming()]);
+    await Promise.all([loadListings(), loadMyListings(), loadOffers(), loadMarketValuation(), loadHarvestTiming()]);
   }
 
   document.addEventListener('DOMContentLoaded', init);
