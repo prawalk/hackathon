@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AgriPulse National Exchange — कृषि तथा बजार सूचना प्रणाली</title>
+  <title>AgriPulse National Exchange — Official Agricultural Trade &amp; Intelligence Portal</title>
   <meta
     name="description"
-    content="Official institutional Agri-Trade & Crop Intelligence Platform connecting verified farming cooperatives and commercial buyers across Nepal."
+    content="Official institutional agricultural marketplace, crop price intelligence, AI pathology diagnostics, and harvest timing advisory."
   />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
   <link rel="stylesheet" href="style.css" />
@@ -20,360 +20,206 @@
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
 </head>
 <body>
-  <!-- Live National Crop Market Ticker -->
-  <div class="ticker-bar" aria-label="Live National Crop Market Ticker">
-    <div class="ticker-badge" id="tickerLabel">NATIONAL WHOLESALE FEED</div>
-    <div class="ticker-viewport">
-      <div class="ticker-track" id="marketTickerTrack">
-        <span class="ticker-item">Loading national hub rates...</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Institutional Top Header -->
-  <header class="site-header">
-    <div class="container header-top">
-      <div class="brand-lockup">
-        <div class="official-seal" aria-hidden="true">
-          <svg viewBox="0 0 36 36" fill="none">
-            <circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="2" />
-            <circle cx="18" cy="18" r="12" stroke="#047857" stroke-width="1.4" stroke-dasharray="2 2" />
-            <path d="M18 9v18M18 14c-3.5-1.5-6 0-6 3.5 3 .8 5 0 6-1.5M18 18c3.5-1.5 6 0 6 3.5-3 .8-5 0-6-1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
+  <!-- Clean Institutional Top Navbar -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="#marketplace" class="brand" id="brandHomeLink">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-text">
+          <span class="brand-title">AgriPulse National Exchange</span>
+          <span class="brand-sub" id="brandSub">कृषि तथा बजार सूचना प्रणाली</span>
         </div>
-        <div>
-          <div class="brand-kicker" id="brandKicker">
-            NATIONAL AGRICULTURAL TRADE &amp; INTELLIGENCE PORTAL
-          </div>
-          <h1 class="brand-title">
-            <span id="brandNameEn">AgriPulse National Exchange</span>
-            <span class="brand-ne-sub">कृषि तथा बजार सूचना प्रणाली</span>
-          </h1>
-        </div>
-      </div>
+      </a>
 
-      <div class="header-actions">
-        <div class="lang-toggle" role="group" aria-label="Language Switch">
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <button type="button" class="nav-link active" data-view="marketplace" data-en="Marketplace" data-ne="बजार विनिमय">
+          Marketplace
+        </button>
+        <button type="button" class="nav-link" data-view="prices" data-en="Market Prices" data-ne="बजार मूल्य">
+          Market Prices
+        </button>
+        <button type="button" class="nav-link" data-view="doctor" data-en="AI Crop Doctor" data-ne="बाली रोग परीक्षण">
+          AI Crop Doctor
+        </button>
+        <button type="button" class="nav-link" data-view="timing" data-en="Harvest Timing" data-ne="बाली काट्ने समय">
+          Harvest Timing
+        </button>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
           <button type="button" id="langEnBtn" class="lang-btn active">EN</button>
           <button type="button" id="langNeBtn" class="lang-btn">नेपाली</button>
         </div>
-
-        <div id="authHeaderSlot">
-          <button type="button" id="openAuthModalBtn" class="btn btn-primary">
-            Sign In / Register
-          </button>
+        <div id="authSlot">
+          <button type="button" id="openSignInBtn" class="btn btn-emerald">Sign In</button>
         </div>
       </div>
     </div>
-
-    <!-- Official Navigation Bar -->
-    <nav class="nav-bar" aria-label="Portal Navigation">
-      <div class="container nav-inner">
-        <button type="button" class="nav-tab active" data-view="exchange" data-en="Market Exchange" data-ne="बजार विनिमय">
-          Market Exchange
-        </button>
-        <button type="button" class="nav-tab" data-view="valuation" data-en="Live Crop Valuation" data-ne="बाली मूल्य मूल्याङ्कन">
-          Live Crop Valuation
-        </button>
-        <button type="button" class="nav-tab" data-view="diagnostics" data-en="AI Crop Diagnostics" data-ne="एआई बाली रोग परीक्षण">
-          AI Crop Diagnostics
-        </button>
-        <button type="button" class="nav-tab" data-view="logistics" data-en="Post-Harvest Logistics" data-ne="बाली भित्र्याउने व्यवस्थापन">
-          Post-Harvest Logistics
-        </button>
-      </div>
-    </nav>
   </header>
 
-  <!-- Global Status Toast -->
-  <div id="globalToast" class="toast hidden" role="status"></div>
+  <!-- Notification Toast -->
+  <div id="toastBanner" class="toast hidden" role="status"></div>
 
-  <main class="container main-shell">
-    <!-- ==================== VIEW 1: MARKET EXCHANGE ==================== -->
-    <section id="view-exchange" class="portal-view active">
-      <!-- Institutional Summary Bar -->
-      <div class="summary-strip">
-        <div class="summary-item">
-          <span class="summary-label" data-en="Active Verified Lots" data-ne="सक्रिय प्रमाणित बाली">Active Verified Lots</span>
-          <strong class="summary-val" id="statActiveLots">0</strong>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label" data-en="Total Exchange Volume" data-ne="कुल बजार परिमाण">Total Exchange Volume</span>
-          <strong class="summary-val" id="statTotalKg">0 kg</strong>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label" data-en="Hub Coverage" data-ne="प्रमुख केन्द्रहरू">Hub Coverage</span>
-          <strong class="summary-val">5 National Hubs</strong>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label" data-en="Portal Account Mode" data-ne="प्रयोगकर्ता भूमिका">Portal Account Mode</span>
-          <strong class="summary-val" id="statRoleMode">Public Observer</strong>
-        </div>
-      </div>
-
-      <!-- Role-Aware Action Workspace (Farmer Post Lot / Offers OR Buyer Quick Guide) -->
-      <div id="roleWorkspace" class="role-workspace">
-        <!-- Populated dynamically based on signed-in role -->
-      </div>
-
-      <!-- Filter Bar -->
-      <div class="panel filter-panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title" data-en="Verified Commercial Harvest Exchange" data-ne="प्रमाणित व्यावसायिक कृषि उपज विनिमय">
-              Verified Commercial Harvest Exchange
-            </h2>
-            <p class="panel-sub" data-en="Direct B2B contracts between verified Nepali farming cooperatives and wholesale buyers." data-ne="प्रमाणित नेपाली कृषि सहकारी र थोक खरिदकर्ताहरू बीचको प्रत्यक्ष व्यापार।">
-              Direct B2B contracts between verified Nepali farming cooperatives and wholesale buyers.
-            </p>
+  <main>
+    <!-- ==================== VIEW 1: MARKETPLACE ==================== -->
+    <section id="view-marketplace" class="view-section active">
+      <!-- Subtle Institutional Hero Banner with Real Agriculture Photography -->
+      <div class="hero-banner">
+        <div class="container hero-content">
+          <div class="hero-eyebrow" data-en="OFFICIAL NATIONAL AGRI-TRADE EXCHANGE" data-ne="राष्ट्रिय कृषि व्यापार तथा बजार सूचना केन्द्र">
+            OFFICIAL NATIONAL AGRI-TRADE EXCHANGE
           </div>
-          <button type="button" id="quickDemoSwitchBtn" class="btn btn-outline-emerald btn-sm">
-            1-Click Demo Login
-          </button>
-        </div>
-
-        <div class="filters-grid">
-          <div class="field">
-            <label for="filterCrop" data-en="Crop" data-ne="बाली">Crop</label>
-            <select id="filterCrop">
-              <option value="ALL">All Crops</option>
-              <option value="Paddy (Rice)">Paddy (Rice)</option>
-              <option value="Wheat">Wheat</option>
-              <option value="Tomato">Tomato</option>
-              <option value="Lentils (Pulses)">Lentils (Pulses)</option>
-              <option value="Potato">Potato</option>
-              <option value="Maize">Maize</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="filterDistrict" data-en="District" data-ne="जिल्ला">District</label>
-            <select id="filterDistrict">
-              <option value="ALL">All Districts</option>
-              <option value="Chitwan">Chitwan</option>
-              <option value="Jhapa">Jhapa</option>
-              <option value="Kavre">Kavre</option>
-              <option value="Morang">Morang</option>
-              <option value="Kaski">Kaski</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="filterGrade" data-en="Quality Grade" data-ne="गुणस्तर ग्रेड">Quality Grade</label>
-            <select id="filterGrade">
-              <option value="ALL">All Grades</option>
-              <option value="Export">Export</option>
-              <option value="Grade A">Grade A</option>
-              <option value="Standard">Standard</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <label for="filterMinQty" data-en="Min Quantity (kg)" data-ne="न्यूनतम परिमाण (केजी)">Min Quantity (kg)</label>
-            <input type="number" id="filterMinQty" min="0" step="500" placeholder="e.g. 1000" />
-          </div>
-        </div>
-
-        <div class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Lot ID &amp; Crop</th>
-                <th>Producer / Cooperative</th>
-                <th>District &amp; Harvest</th>
-                <th>Grade &amp; 3-Day Cert</th>
-                <th class="num">Volume (kg)</th>
-                <th class="num">Asking (NPR/kg)</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="listingsTableBody">
-              <!-- Populated by app.js -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Active Trade Offers Ledger (Visible when logged in) -->
-      <div id="offersLedgerPanel" class="panel hidden">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title" id="offersLedgerTitle">Active Trade Contracts &amp; Bids</h2>
-            <p class="panel-sub" id="offersLedgerSub">Live bid history and settlement actions.</p>
-          </div>
-        </div>
-        <div class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Contract ID</th>
-                <th>Crop &amp; Lot</th>
-                <th>Counterparty</th>
-                <th class="num">Qty (kg)</th>
-                <th class="num">Bid Price (NPR/kg)</th>
-                <th class="num">Total Value (NPR)</th>
-                <th>Transport</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="offersTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== VIEW 2: LIVE CROP VALUATION ==================== -->
-    <section id="view-valuation" class="portal-view">
-      <div class="two-col-layout">
-        <aside class="panel">
-          <h2 class="panel-title" data-en="Dynamic Valuation Calculator" data-ne="गतिशील बाली मूल्य गणक">
-            Dynamic Valuation Calculator
-          </h2>
-          <p class="panel-sub" data-en="Compute fair wholesale NPR price, optimal hub, and harvest timing." data-ne="उचित थोक मूल्य, उत्तम बजार केन्द्र र काट्ने समय गणना गर्नुहोस्।">
-            Compute fair wholesale NPR price, optimal hub, and harvest timing.
+          <h1 data-en="Verified Harvest Trading &amp; Crop Intelligence" data-ne="प्रमाणित कृषि उपज व्यापार र बजार सूचना">
+            Verified Harvest Trading &amp; Crop Intelligence
+          </h1>
+          <p data-en="Direct wholesale contracts between verified Nepali farming cooperatives and commercial buyers, backed by real-time market valuation and post-harvest timing." data-ne="प्रमाणित नेपाली कृषि सहकारी र व्यावसायिक खरिदकर्ताहरू बीचको प्रत्यक्ष थोक व्यापार प्रणाली।">
+            Direct wholesale contracts between verified Nepali farming cooperatives and commercial buyers, backed by real-time market valuation and post-harvest timing.
           </p>
+        </div>
+      </div>
 
-          <div class="form-stack">
-            <div class="field">
-              <label for="valCrop">Crop Commodity</label>
-              <select id="valCrop">
-                <option value="Tomato">Tomato</option>
+      <div class="container section-body">
+        <!-- Role-Specific Clean Bar (appears when signed in) -->
+        <div id="roleActionPanel" class="card role-panel hidden"></div>
+
+        <!-- Simple 2-Filter Bar -->
+        <div class="marketplace-toolbar">
+          <div class="toolbar-title">
+            <h2 data-en="Available Verified Harvests" data-ne="उपलब्ध प्रमाणित बालीहरू">Available Verified Harvests</h2>
+            <p id="listingCountText" class="muted-text">Showing verified farm lots</p>
+          </div>
+
+          <div class="toolbar-filters">
+            <div class="form-field">
+              <label for="filterCrop" data-en="Crop" data-ne="बाली">Crop</label>
+              <select id="filterCrop">
+                <option value="ALL">All Crops</option>
                 <option value="Paddy (Rice)">Paddy (Rice)</option>
+                <option value="Wheat">Wheat</option>
+                <option value="Tomato">Tomato</option>
                 <option value="Lentils (Pulses)">Lentils (Pulses)</option>
                 <option value="Potato">Potato</option>
-                <option value="Wheat">Wheat</option>
                 <option value="Maize">Maize</option>
               </select>
             </div>
 
-            <div class="field">
-              <label for="valGrade">Quality Grade</label>
-              <select id="valGrade">
-                <option value="Export">Export Grade (+14%)</option>
-                <option value="Grade A" selected>Grade A (+5%)</option>
-                <option value="Standard">Standard (-6%)</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="valQuantity">Harvest Quantity (kg)</label>
-              <input type="number" id="valQuantity" value="1500" min="100" step="100" />
-            </div>
-
-            <div class="field">
-              <label for="valDistrict">Origin District</label>
-              <select id="valDistrict">
+            <div class="form-field">
+              <label for="filterDistrict" data-en="District" data-ne="जिल्ला">District</label>
+              <select id="filterDistrict">
+                <option value="ALL">All Districts</option>
                 <option value="Chitwan">Chitwan</option>
-                <option value="Kavre">Kavre</option>
                 <option value="Jhapa">Jhapa</option>
+                <option value="Kavre">Kavre</option>
                 <option value="Morang">Morang</option>
                 <option value="Kaski">Kaski</option>
               </select>
             </div>
-
-            <button type="button" id="runValuationBtn" class="btn btn-emerald btn-block">
-              Calculate Fair Market Valuation
-            </button>
-          </div>
-
-          <div id="valTimingBox" class="advisory-box status-green">
-            <div class="advisory-tag">3-Dry-Day Harvest Timing Advisory</div>
-            <p id="valTimingText">Checking district forecast...</p>
-          </div>
-        </aside>
-
-        <div class="stack-col">
-          <div class="val-kpi-grid">
-            <div class="panel kpi-mini">
-              <span class="summary-label">Recommended Fair Wholesale Price</span>
-              <strong class="kpi-big" id="valFairPrice">NPR 0.0 / kg</strong>
-            </div>
-            <div class="panel kpi-mini">
-              <span class="summary-label">Estimated Gross Lot Value</span>
-              <strong class="kpi-big emerald" id="valTotalValue">NPR 0</strong>
-            </div>
-            <div class="panel kpi-mini">
-              <span class="summary-label">Best Net-Profit Selling Hub</span>
-              <strong class="kpi-big" id="valBestHub">—</strong>
-            </div>
-          </div>
-
-          <div class="panel">
-            <div class="panel-head">
-              <div>
-                <h2 class="panel-title">7-Day Wholesale Price Trend (NPR / kg)</h2>
-                <p class="panel-sub">Modal exchange trajectory adjusted for selected grade.</p>
-              </div>
-            </div>
-            <div class="chart-box">
-              <canvas id="valuationTrendChart"></canvas>
-            </div>
-          </div>
-
-          <div class="panel">
-            <h2 class="panel-title">Hub Net-Profit Routing Matrix (After Transport &amp; 6-Hour Spoilage)</h2>
-            <div class="table-container">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>National Hub</th>
-                    <th class="num">Unit Price (NPR/kg)</th>
-                    <th class="num">Transit (hrs)</th>
-                    <th class="num">Spoilage Risk</th>
-                    <th class="num">Transport Cost</th>
-                    <th class="num">Net Realized (NPR)</th>
-                  </tr>
-                </thead>
-                <tbody id="valHubTableBody"></tbody>
-              </table>
-            </div>
           </div>
         </div>
-      </div>
 
-      <div class="panel">
-        <h2 class="panel-title">Official National Wholesale Price Bulletin</h2>
-        <p class="panel-sub">Verified daily minimum, maximum, and modal rates across regional hubs.</p>
-        <div class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Commodity</th>
-                <th>Wholesale Hub</th>
-                <th class="num">Min (NPR/kg)</th>
-                <th class="num">Max (NPR/kg)</th>
-                <th class="num">Modal (NPR/kg)</th>
-                <th>Demand Index</th>
-              </tr>
-            </thead>
-            <tbody id="marketBulletinBody"></tbody>
-          </table>
+        <!-- Clean 3-Column Grid of Spacious Harvest Cards -->
+        <div id="harvestCardsGrid" class="cards-grid-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: MARKET PRICES (VALUATION) ==================== -->
+    <section id="view-prices" class="view-section">
+      <div class="container section-body">
+        <div class="section-intro">
+          <h1 data-en="Official Market Price Valuation" data-ne="आधिकारिक बजार मूल्य मूल्याङ्कन">
+            Official Market Price Valuation
+          </h1>
+          <p data-en="Check recommended wholesale rates in NPR based on daily national hub data and 7-day price trends." data-ne="दैनिक राष्ट्रिय थोक बजार र ७ दिनको मूल्य प्रवृत्तिको आधारमा उचित मूल्य जाँच गर्नुहोस्।">
+            Check recommended wholesale rates in NPR based on daily national hub data and 7-day price trends.
+          </p>
+        </div>
+
+        <div class="valuation-grid">
+          <!-- Left: 3 Simple Dropdowns + Check Fair Price -->
+          <div class="card">
+            <h2 class="card-heading" data-en="Lot Valuation Inputs" data-ne="बाली विवरण">Lot Valuation Inputs</h2>
+
+            <div class="form-stack">
+              <div class="form-field">
+                <label for="valCrop" data-en="Crop" data-ne="बाली">Crop</label>
+                <select id="valCrop">
+                  <option value="Tomato">Tomato</option>
+                  <option value="Paddy (Rice)">Paddy (Rice)</option>
+                  <option value="Lentils (Pulses)">Lentils (Pulses)</option>
+                  <option value="Potato">Potato</option>
+                  <option value="Wheat">Wheat</option>
+                  <option value="Maize">Maize</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label for="valDistrict" data-en="District" data-ne="जिल्ला">District</label>
+                <select id="valDistrict">
+                  <option value="Chitwan">Chitwan</option>
+                  <option value="Kavre">Kavre</option>
+                  <option value="Jhapa">Jhapa</option>
+                  <option value="Morang">Morang</option>
+                  <option value="Kaski">Kaski</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label for="valQuantity" data-en="Quantity (kg)" data-ne="परिमाण (केजी)">Quantity (kg)</label>
+                <select id="valQuantity">
+                  <option value="500">500 kg</option>
+                  <option value="1500" selected>1,500 kg</option>
+                  <option value="3000">3,000 kg</option>
+                  <option value="5000">5,000 kg</option>
+                  <option value="10000">10,000 kg</option>
+                </select>
+              </div>
+
+              <button type="button" id="checkFairPriceBtn" class="btn btn-emerald btn-lg btn-block" data-en="Check Fair Price" data-ne="उचित मूल्य हेर्नुहोस्">
+                Check Fair Price
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Large Recommended Wholesale Price + Chart.js Trend Graph -->
+          <div class="card">
+            <div class="price-highlight">
+              <div>
+                <span class="price-kicker" data-en="RECOMMENDED WHOLESALE PRICE" data-ne="सिफारिस गरिएको थोक मूल्य">
+                  RECOMMENDED WHOLESALE PRICE
+                </span>
+                <div class="price-figure" id="valPriceFigure">NPR 0.0 / kg</div>
+                <p class="muted-text" id="valPriceSummary">Loading hub price intelligence...</p>
+              </div>
+              <div class="hub-badge-box">
+                <span class="price-kicker" data-en="BEST SELLING HUB" data-ne="उत्तम बिक्री केन्द्र">BEST SELLING HUB</span>
+                <strong id="valBestHubName">—</strong>
+              </div>
+            </div>
+
+            <div class="chart-container">
+              <canvas id="priceTrendChart"></canvas>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: AI CROP DIAGNOSTICS ==================== -->
-    <section id="view-diagnostics" class="portal-view">
-      <div class="two-col-layout">
-        <div class="panel">
-          <div class="panel-head">
-            <div>
-              <h2 class="panel-title" data-en="AI Crop Doctor — Leaf &amp; Pathology Scanner" data-ne="एआई बाली रोग परीक्षण">
-                AI Crop Doctor — Leaf &amp; Pathology Scanner
-              </h2>
-              <p class="panel-sub">
-                Runs TensorFlow.js MobileNet + HTML5 Canvas HSV/RGB lesion extraction in browser, then classifies via Python Pathology API.
-              </p>
-            </div>
-            <span id="mlModelStatus" class="badge badge-navy">Loading TF.js MobileNet...</span>
-          </div>
+    <!-- ==================== VIEW 3: AI CROP DOCTOR ==================== -->
+    <section id="view-doctor" class="view-section">
+      <div class="container section-body">
+        <div class="section-intro centered">
+          <h1 data-en="AI Crop Doctor" data-ne="एआई बाली रोग परीक्षण">AI Crop Doctor</h1>
+          <p data-en="Upload or capture a photo of an affected crop leaf to identify disease risk and receive a practical treatment protocol." data-ne="बालीको पातको फोटो अपलोड वा खिचेर रोग पहिचान र उपचार विधि प्राप्त गर्नुहोस्।">
+            Upload or capture a photo of an affected crop leaf to identify disease risk and receive a practical treatment protocol.
+          </p>
+        </div>
 
-          <div class="form-stack">
-            <div class="field-row">
-              <div class="field">
-                <label for="aiCropSelect">Crop Type</label>
+        <div class="doctor-centered-wrap">
+          <div class="card doctor-upload-card">
+            <div class="doctor-top-row">
+              <div class="form-field">
+                <label for="aiCropSelect" data-en="Select Crop" data-ne="बाली छान्नुहोस्">Select Crop</label>
                 <select id="aiCropSelect">
                   <option value="Paddy (Rice)">Paddy (Rice)</option>
                   <option value="Tomato">Tomato</option>
@@ -382,217 +228,153 @@
                   <option value="Lentils (Pulses)">Lentils (Pulses)</option>
                 </select>
               </div>
-              <div class="field">
-                <label for="aiLotQty">Affected Plot Yield (kg)</label>
-                <input type="number" id="aiLotQty" value="1500" min="100" step="100" />
-              </div>
+              <span id="mlEngineBadge" class="status-pill pill-neutral">Initializing TensorFlow.js</span>
             </div>
 
-            <div class="upload-zone">
-              <label for="leafPhotoInput" class="upload-label">
-                <strong>Capture or Upload Affected Leaf / Crop Photo</strong>
-                <span>Supports mobile camera capture or desktop image upload (PNG/JPG)</span>
-              </label>
+            <label for="leafPhotoInput" class="upload-dropzone">
+              <strong data-en="Upload or Take Photo of Crop Leaf" data-ne="बालीको पातको फोटो अपलोड वा खिच्नुहोस्">
+                Upload or Take Photo of Crop Leaf
+              </strong>
+              <span>PNG, JPG or live mobile camera capture</span>
               <input type="file" id="leafPhotoInput" accept="image/*" capture="environment" />
-            </div>
+            </label>
 
-            <div class="sample-bar">
-              <span class="sample-caption">Quick Judge Test Samples (Generates Leaf Matrix):</span>
-              <div class="sample-btns">
-                <button type="button" class="btn btn-sm btn-outline" data-sample="blight">Blight / Blast Spots</button>
-                <button type="button" class="btn btn-sm btn-outline" data-sample="chlorosis">Yellow Chlorosis</button>
-                <button type="button" class="btn btn-sm btn-outline" data-sample="rust">Fungal Rust</button>
-                <button type="button" class="btn btn-sm btn-outline" data-sample="healthy">Healthy Leaf</button>
+            <div class="sample-strip">
+              <span class="muted-text">Or test with a reference leaf sample:</span>
+              <div class="sample-actions">
+                <button type="button" class="btn btn-outline btn-sm" data-sample="blight">Blight / Blast</button>
+                <button type="button" class="btn btn-outline btn-sm" data-sample="chlorosis">Yellowing</button>
+                <button type="button" class="btn btn-outline btn-sm" data-sample="rust">Leaf Rust</button>
+                <button type="button" class="btn btn-outline btn-sm" data-sample="healthy">Healthy Leaf</button>
               </div>
             </div>
 
-            <div class="scanner-preview-grid">
-              <div class="preview-box">
-                <span class="preview-tag">Analyzed Image Canvas (224×224)</span>
-                <canvas id="leafCanvas" width="224" height="224"></canvas>
+            <div class="doctor-preview-row">
+              <canvas id="leafCanvas" width="224" height="224"></canvas>
+              <div class="doctor-diagnosis-body">
+                <div class="diag-head">
+                  <div>
+                    <span class="price-kicker">DIAGNOSTIC RESULT</span>
+                    <h2 id="aiConditionTitle">Ready for Analysis</h2>
+                  </div>
+                  <span id="aiConfidenceBadge" class="status-pill pill-green">—</span>
+                </div>
+                <p class="muted-text" id="aiSeverityText">Upload a leaf photo or select a sample above to begin.</p>
+                <div class="treatment-steps">
+                  <h4>Step-by-Step Treatment Protocol</h4>
+                  <ol id="aiTreatmentList"></ol>
+                </div>
               </div>
-              <div class="feature-readout" id="featureReadout">
-                <div class="feature-head">Extracted Vision Feature Vector</div>
-                <div class="feature-row"><span>Chlorophyll Vitality</span><strong id="featGreen">—</strong></div>
-                <div class="feature-row"><span>Yellowing / Chlorosis</span><strong id="featYellow">—</strong></div>
-                <div class="feature-row"><span>Necrotic Lesion Density</span><strong id="featNecrotic">—</strong></div>
-                <div class="feature-row"><span>Rust Pustule Ratio</span><strong id="featRust">—</strong></div>
-                <div class="feature-row"><span>Texture Variance</span><strong id="featTexture">—</strong></div>
-              </div>
-            </div>
-
-            <button type="button" id="runDiagnoseBtn" class="btn btn-emerald btn-block">
-              Run AI Pathology Classification &amp; Save Report
-            </button>
-          </div>
-        </div>
-
-        <div class="stack-col">
-          <div id="aiResultCard" class="panel diagnostic-report">
-            <div class="report-header">
-              <div>
-                <span class="report-kicker">OFFICIAL PATHOLOGY ASSESSMENT</span>
-                <h3 id="aiConditionTitle" class="report-title">Upload or Select a Leaf Sample to Scan</h3>
-              </div>
-              <span id="aiSeverityBadge" class="badge badge-slate">Awaiting Input</span>
-            </div>
-
-            <div class="report-metrics">
-              <div class="rep-stat">
-                <span>ML Confidence</span>
-                <strong id="aiConfidenceVal">—</strong>
-              </div>
-              <div class="rep-stat">
-                <span>Est. Yield Protected</span>
-                <strong id="aiYieldSaved">—</strong>
-              </div>
-              <div class="rep-stat">
-                <span>Economic Value Saved</span>
-                <strong id="aiValueSaved">—</strong>
-              </div>
-            </div>
-
-            <div class="treatment-box">
-              <h4>Recommended Agronomic &amp; Treatment Protocol</h4>
-              <pre id="aiTreatmentPlan">Select a photo or click a test sample on the left to generate a verified treatment plan.</pre>
-            </div>
-            <div id="aiMobileNetTags" class="mobilenet-tags"></div>
-          </div>
-
-          <div class="panel">
-            <h2 class="panel-title">Farmer Diagnostic History Ledger (Database)</h2>
-            <div class="table-container">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Crop</th>
-                    <th>Detected Condition</th>
-                    <th>Confidence</th>
-                    <th>Severity</th>
-                  </tr>
-                </thead>
-                <tbody id="aiHistoryBody"></tbody>
-              </table>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 4: POST-HARVEST LOGISTICS ==================== -->
-    <section id="view-logistics" class="portal-view">
-      <div class="panel logistics-head-bar">
-        <div>
-          <h2 class="panel-title" data-en="National Post-Harvest Timing &amp; Mill Coordination" data-ne="बाली भित्र्याउने समय र मिल समन्वय">
-            National Post-Harvest Timing &amp; Mill Coordination
-          </h2>
-          <p class="panel-sub">
-            3-Dry-Day harvest verification, cooperative mill queue booking, and 0–72h spoilage tracking.
-          </p>
-        </div>
-        <div class="field inline-field">
-          <label for="logisticsDistrictSelect">District Hub</label>
-          <select id="logisticsDistrictSelect">
-            <option value="Chitwan">Chitwan</option>
-            <option value="Jhapa">Jhapa</option>
-            <option value="Kavre">Kavre</option>
-            <option value="Morang">Morang</option>
-            <option value="Kaski">Kaski</option>
-          </select>
-        </div>
-      </div>
-
-      <div id="logisticsWeatherBox" class="panel">
-        <div class="panel-head">
+    <!-- ==================== VIEW 4: HARVEST TIMING ==================== -->
+    <section id="view-timing" class="view-section">
+      <div class="container section-body">
+        <div class="timing-head">
           <div>
-            <h3 class="panel-title" id="logisticsVerdictTitle">3-Dry-Day District Forecast</h3>
-            <p class="panel-sub" id="logisticsVerdictSub">Loading weather matrix...</p>
+            <h1 data-en="Harvest Timing &amp; Mill Coordination" data-ne="बाली काट्ने समय र मिल व्यवस्थापन">
+              Harvest Timing &amp; Mill Coordination
+            </h1>
+            <p data-en="Three-dry-day weather verification and cooperative mill slot booking to prevent post-harvest spoilage." data-ne="बाली कुहिनबाट जोगाउन ३ सुक्खा दिनको मौसम जाँच र सहकारी मिलको पालो बुकिङ।">
+              Three-dry-day weather verification and cooperative mill slot booking to prevent post-harvest spoilage.
+            </p>
           </div>
-        </div>
-        <div id="logisticsDaysGrid" class="days-5-grid"></div>
-      </div>
-
-      <div class="two-col-layout equal">
-        <div class="panel">
-          <h3 class="panel-title">Cooperative Mill &amp; Dryer Turn Slots</h3>
-          <p class="panel-sub">Book a staggered intake turn to avoid truck-queue spoilage.</p>
-          <div class="table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Facility &amp; Hub</th>
-                  <th>Schedule Window</th>
-                  <th class="num">Available (MT)</th>
-                  <th>Reserve</th>
-                </tr>
-              </thead>
-              <tbody id="logisticsMillBody"></tbody>
-            </table>
+          <div class="form-field timing-district-field">
+            <label for="timingDistrictSelect" data-en="District" data-ne="जिल्ला">District</label>
+            <select id="timingDistrictSelect">
+              <option value="Chitwan">Chitwan</option>
+              <option value="Kavre">Kavre</option>
+              <option value="Jhapa">Jhapa</option>
+              <option value="Morang">Morang</option>
+              <option value="Kaski">Kaski</option>
+            </select>
           </div>
         </div>
 
-        <div class="panel">
-          <h3 class="panel-title">0–72 Hour Post-Harvest Spoilage Curve</h3>
-          <p class="panel-sub">Ambient deterioration vs. cold-chain dispatch under local temperature.</p>
-          <div class="chart-box">
-            <canvas id="logisticsSpoilageChart"></canvas>
+        <!-- Clean 3-Card Summary -->
+        <div class="cards-grid-3">
+          <!-- Card 1: 3-Dry-Day Verdict -->
+          <div class="card timing-card">
+            <span class="price-kicker">CARD 1 · 3-DRY-DAY RULE</span>
+            <h2 id="timingVerdictHeading">Checking Forecast...</h2>
+            <p id="timingVerdictDetail" class="muted-text"></p>
+            <div id="timingVerdictStatus" class="status-pill pill-green">SAFE WINDOW</div>
+          </div>
+
+          <!-- Card 2: 3-Day Weather Outlook -->
+          <div class="card timing-card">
+            <span class="price-kicker">CARD 2 · 3-DAY FIELD OUTLOOK</span>
+            <h2 id="timingWeatherTitle">District Conditions</h2>
+            <div id="timingDaysList" class="timing-days-list"></div>
+          </div>
+
+          <!-- Card 3: Cooperative Mill Slot Booking -->
+          <div class="card timing-card">
+            <span class="price-kicker">CARD 3 · MILL QUEUE COORDINATOR</span>
+            <h2 id="timingMillFacility">Cooperative Mill</h2>
+            <p id="timingMillSlotInfo" class="muted-text"></p>
+            <div class="timing-mill-footer">
+              <strong id="timingMillRemaining" class="mill-cap-text">—</strong>
+              <button type="button" id="bookMillTurnBtn" class="btn btn-emerald">
+                Book 2.0 MT Mill Turn
+              </button>
+            </div>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- ==================== AUTHENTICATION MODAL ==================== -->
+  <!-- ==================== SIGN IN / REGISTER MODAL ==================== -->
   <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-card">
-      <div class="modal-head">
+      <div class="modal-header">
         <div>
-          <span class="brand-kicker">OFFICIAL PORTAL ACCESS</span>
-          <h2 id="authModalTitle">Sign In or Register Account</h2>
+          <span class="price-kicker">AGRI-TRADE PORTAL ACCESS</span>
+          <h2 id="authModalTitle">Sign In to AgriPulse</h2>
         </div>
-        <button type="button" id="closeAuthModalBtn" class="close-btn" aria-label="Close modal">&times;</button>
+        <button type="button" id="closeAuthModalBtn" class="modal-close" aria-label="Close">&times;</button>
       </div>
 
-      <!-- 1-Click Demo Login Bar -->
-      <div class="demo-login-box">
-        <div class="demo-login-label">Judge 1-Click Verified Demo Access</div>
-        <div class="demo-login-btns">
-          <button type="button" id="demoFarmerBtn" class="btn btn-emerald">
-            Login as Verified Farmer
-          </button>
-          <button type="button" id="demoBuyerBtn" class="btn btn-primary">
-            Login as Commercial Buyer/Wholesaler
-          </button>
+      <div class="demo-access-box">
+        <span class="demo-title">Instant Judge Demo Access</span>
+        <div class="demo-buttons">
+          <button type="button" id="demoFarmerBtn" class="btn btn-emerald">Verified Farmer</button>
+          <button type="button" id="demoBuyerBtn" class="btn btn-navy">Commercial Buyer</button>
         </div>
       </div>
 
-      <div class="auth-tabs">
-        <button type="button" id="authTabLogin" class="auth-tab active">Sign In</button>
-        <button type="button" id="authTabRegister" class="auth-tab">Register New Account</button>
+      <div class="modal-tabs">
+        <button type="button" id="tabSignIn" class="modal-tab active">Sign In</button>
+        <button type="button" id="tabRegister" class="modal-tab">Register</button>
       </div>
 
       <form id="loginForm" class="form-stack">
-        <div class="field">
-          <label for="loginEmail">Official Email</label>
+        <div class="form-field">
+          <label for="loginEmail">Email Address</label>
           <input type="email" id="loginEmail" required placeholder="farmer@agripulse.gov.np" />
         </div>
-        <div class="field">
+        <div class="form-field">
           <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" required placeholder="••••••••" />
+          <input type="password" id="loginPassword" required placeholder="Enter password" />
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Sign In to Exchange</button>
+        <button type="submit" class="btn btn-navy btn-block">Sign In</button>
       </form>
 
       <form id="registerForm" class="form-stack hidden">
-        <div class="field-row">
-          <div class="field">
+        <div class="form-row">
+          <div class="form-field">
             <label for="regRole">Account Role</label>
             <select id="regRole">
               <option value="farmer">Farmer / Cooperative</option>
-              <option value="buyer">Commercial Buyer / Wholesaler</option>
+              <option value="buyer">Commercial Buyer</option>
             </select>
           </div>
-          <div class="field">
+          <div class="form-field">
             <label for="regDistrict">District</label>
             <select id="regDistrict">
               <option value="Chitwan">Chitwan</option>
@@ -604,71 +386,71 @@
             </select>
           </div>
         </div>
-        <div class="field">
-          <label for="regFullName">Full Name</label>
-          <input type="text" id="regFullName" required placeholder="e.g. Hari Prasad Adhikari" />
+        <div class="form-field">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" required placeholder="Full name" />
         </div>
-        <div class="field">
-          <label for="regOrgName">Cooperative / Company Name</label>
-          <input type="text" id="regOrgName" required placeholder="e.g. Chitwan Agro Producers Co-op" />
+        <div class="form-field">
+          <label for="regOrg">Cooperative / Company Name</label>
+          <input type="text" id="regOrg" required placeholder="Organization name" />
         </div>
-        <div class="field-row">
-          <div class="field">
+        <div class="form-row">
+          <div class="form-field">
             <label for="regEmail">Email</label>
-            <input type="email" id="regEmail" required placeholder="name@coop.np" />
+            <input type="email" id="regEmail" required placeholder="name@org.np" />
           </div>
-          <div class="field">
+          <div class="form-field">
             <label for="regPhone">Phone</label>
             <input type="text" id="regPhone" required placeholder="+977-98XXXXXXXX" />
           </div>
         </div>
-        <div class="field">
+        <div class="form-field">
           <label for="regPassword">Password</label>
           <input type="password" id="regPassword" required minlength="4" placeholder="Create password" />
         </div>
-        <button type="submit" class="btn btn-emerald btn-block">Register &amp; Verify Account</button>
+        <button type="submit" class="btn btn-emerald btn-block">Create Verified Account</button>
       </form>
     </div>
   </div>
 
-  <!-- ==================== DIRECT PURCHASE BID MODAL ==================== -->
-  <div id="bidModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bidModalTitle">
+  <!-- ==================== MAKE OFFER MODAL ==================== -->
+  <div id="offerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="offerModalTitle">
     <div class="modal-card modal-sm">
-      <div class="modal-head">
+      <div class="modal-header">
         <div>
-          <span class="brand-kicker">B2B PURCHASE CONTRACT</span>
-          <h2 id="bidModalTitle">Submit Direct Purchase Bid</h2>
+          <span class="price-kicker">DIRECT PURCHASE OFFER</span>
+          <h2 id="offerModalTitle">Make an Offer</h2>
         </div>
-        <button type="button" id="closeBidModalBtn" class="close-btn" aria-label="Close modal">&times;</button>
+        <button type="button" id="closeOfferModalBtn" class="modal-close" aria-label="Close">&times;</button>
       </div>
 
-      <p id="bidListingSummary" class="panel-sub"></p>
+      <p id="offerSummaryText" class="muted-text"></p>
 
-      <form id="bidForm" class="form-stack">
-        <input type="hidden" id="bidListingId" />
-        <div class="field-row">
-          <div class="field">
-            <label for="bidPrice">Offered Price (NPR/kg)</label>
-            <input type="number" id="bidPrice" step="0.5" min="1" required />
+      <form id="offerForm" class="form-stack">
+        <input type="hidden" id="offerListingId" />
+        <div class="form-row">
+          <div class="form-field">
+            <label for="offerPrice">Offer Price (NPR/kg)</label>
+            <input type="number" id="offerPrice" step="0.5" min="1" required />
           </div>
-          <div class="field">
-            <label for="bidQty">Contract Volume (kg)</label>
-            <input type="number" id="bidQty" step="50" min="50" required />
+          <div class="form-field">
+            <label for="offerQty">Quantity (kg)</label>
+            <input type="number" id="offerQty" step="50" min="50" required />
           </div>
         </div>
-        <label class="checkbox-row">
-          <input type="checkbox" id="bidTransport" checked />
-          <span>Buyer arranges insured cold-chain / truck pickup</span>
+        <label class="checkbox-inline">
+          <input type="checkbox" id="offerTransport" checked />
+          <span>Buyer arranges transport pickup</span>
         </label>
-        <button type="submit" class="btn btn-emerald btn-block">Transmit Official Purchase Bid</button>
+        <button type="submit" class="btn btn-emerald btn-block">Submit Offer</button>
       </form>
     </div>
   </div>
 
-  <footer class="site-footer">
+  <footer class="footer">
     <div class="container footer-inner">
-      <span><strong>AgriPulse National Exchange</strong> (कृषि तथा बजार सूचना प्रणाली) — Commercial Agri-Trade &amp; Pathology Portal</span>
-      <span>FastAPI + SQLAlchemy + TensorFlow.js MobileNet + Chart.js</span>
+      <span>AgriPulse National Exchange (कृषि तथा बजार सूचना प्रणाली)</span>
+      <span>Official Institutional Agri-Trade &amp; Crop Intelligence Portal</span>
     </div>
   </footer>
 

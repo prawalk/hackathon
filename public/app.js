@@ -2,208 +2,395 @@
   'use strict';
 
   const TOKEN_KEY = 'agripulse_jwt_token';
+  const USER_KEY = 'agripulse_user_profile';
+
+  const CROP_PHOTOS = {
+    'Paddy (Rice)':
+      'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=900&q=80',
+    Wheat:
+      'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=900&q=80',
+    Tomato:
+      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=80',
+    'Lentils (Pulses)':
+      'https://images.unsplash.com/photo-1515543904379-3d757afe72e4?auto=format&fit=crop&w=900&q=80',
+    Potato:
+      'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=80',
+    Maize:
+      'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=900&q=80',
+  };
+
+  // Realistic fallback dataset for static/Live Server (:5500) usage
+  const FALLBACK_LISTINGS = [
+    {
+      id: 101,
+      farmer_id: 1,
+      farmer_name: 'Ram Bahadur Adhikari',
+      organization_name: 'Chitwan Pragatishil Krishi Sahakari',
+      verified: true,
+      crop_name: 'Paddy (Rice)',
+      variety: 'Mansuli Grade-A',
+      quantity_kg: 4500,
+      asking_price_npr: 44.5,
+      harvest_date: '2026-12-12',
+      quality_grade: 'Grade A',
+      district: 'Chitwan',
+      status: 'active',
+    },
+    {
+      id: 102,
+      farmer_id: 1,
+      farmer_name: 'Ram Bahadur Adhikari',
+      organization_name: 'Chitwan Pragatishil Krishi Sahakari',
+      verified: true,
+      crop_name: 'Lentils (Pulses)',
+      variety: 'Shital Masuro',
+      quantity_kg: 1800,
+      asking_price_npr: 136.0,
+      harvest_date: '2026-12-11',
+      quality_grade: 'Export',
+      district: 'Chitwan',
+      status: 'active',
+    },
+    {
+      id: 103,
+      farmer_id: 3,
+      farmer_name: 'Maya Tamang',
+      organization_name: 'Panchkhal Organic Vegetable Co-op',
+      verified: true,
+      crop_name: 'Tomato',
+      variety: 'Srijana Hybrid',
+      quantity_kg: 2200,
+      asking_price_npr: 68.0,
+      harvest_date: '2026-12-13',
+      quality_grade: 'Grade A',
+      district: 'Kavre',
+      status: 'active',
+    },
+    {
+      id: 104,
+      farmer_id: 2,
+      farmer_name: 'Kiran Rajbanshi',
+      organization_name: 'Jhapa Kankai Grain Producers',
+      verified: true,
+      crop_name: 'Paddy (Rice)',
+      variety: 'Ranjit Coarse',
+      quantity_kg: 8000,
+      asking_price_npr: 39.5,
+      harvest_date: '2026-12-10',
+      quality_grade: 'Standard',
+      district: 'Jhapa',
+      status: 'active',
+    },
+    {
+      id: 105,
+      farmer_id: 3,
+      farmer_name: 'Maya Tamang',
+      organization_name: 'Panchkhal Organic Vegetable Co-op',
+      verified: true,
+      crop_name: 'Potato',
+      variety: 'Cardinal Red',
+      quantity_kg: 5000,
+      asking_price_npr: 47.0,
+      harvest_date: '2026-12-12',
+      quality_grade: 'Grade A',
+      district: 'Kavre',
+      status: 'active',
+    },
+    {
+      id: 106,
+      farmer_id: 2,
+      farmer_name: 'Kiran Rajbanshi',
+      organization_name: 'Jhapa Kankai Grain Producers',
+      verified: true,
+      crop_name: 'Wheat',
+      variety: 'Gautam Milling',
+      quantity_kg: 6200,
+      asking_price_npr: 41.0,
+      harvest_date: '2026-12-09',
+      quality_grade: 'Grade A',
+      district: 'Jhapa',
+      status: 'active',
+    },
+  ];
+
+  const FALLBACK_MARKET_BASE = {
+    Tomato: { modal: 72, bestHub: 'Kalimati' },
+    'Paddy (Rice)': { modal: 43, bestHub: 'Biratnagar' },
+    'Lentils (Pulses)': { modal: 136, bestHub: 'Kalimati' },
+    Potato: { modal: 49, bestHub: 'Pokhara' },
+    Wheat: { modal: 41, bestHub: 'Jhapa' },
+    Maize: { modal: 37, bestHub: 'Chitwan' },
+  };
+
+  const FALLBACK_LOGISTICS = {
+    Chitwan: {
+      temp_c: 31,
+      status: 'green',
+      verdict_en: 'Clear 3-Dry-Day Window — Safe for field harvest and natural drying.',
+      verdict_ne: '३ सुक्खा दिनको सुरक्षित समय — आजै बाली काट्न उपयुक्त छ।',
+      days: [
+        { day: 'Day 1', temp_c: 31, rain_pct: 10, dry: true },
+        { day: 'Day 2', temp_c: 32, rain_pct: 5, dry: true },
+        { day: 'Day 3', temp_c: 30, rain_pct: 15, dry: true },
+      ],
+      slot: { id: 'MS-01', facility: 'Bharatpur Cooperative Mill', day: 'Thursday', window: '09:00 AM - 12:00 PM', capacity_mt: 18, remaining_mt: 6.5 },
+    },
+    Kavre: {
+      temp_c: 24,
+      status: 'amber',
+      verdict_en: 'Wait 2 Days — Early dampness clears by Day 3 for safe sun drying.',
+      verdict_ne: '२ दिन पर्खनुहोस् — तेस्रो दिनदेखि लगातार घाम लाग्नेछ।',
+      days: [
+        { day: 'Day 1', temp_c: 24, rain_pct: 55, dry: false },
+        { day: 'Day 2', temp_c: 25, rain_pct: 40, dry: false },
+        { day: 'Day 3', temp_c: 28, rain_pct: 10, dry: true },
+      ],
+      slot: { id: 'MS-04', facility: 'Panchkhal Agro Cold & Mill', day: 'Saturday', window: '10:00 AM - 02:00 PM', capacity_mt: 15, remaining_mt: 10.5 },
+    },
+    Jhapa: {
+      temp_c: 34,
+      status: 'red',
+      verdict_en: 'Rain Alert — Harvest promptly and route to cooperative mechanical dryer.',
+      verdict_ne: 'वर्षा चेतावनी — छिटो काटेर सहकारी ड्रायरमा सुकाउनुहोस्।',
+      days: [
+        { day: 'Day 1', temp_c: 29, rain_pct: 40, dry: false },
+        { day: 'Day 2', temp_c: 26, rain_pct: 80, dry: false },
+        { day: 'Day 3', temp_c: 25, rain_pct: 85, dry: false },
+      ],
+      slot: { id: 'MS-03', facility: 'Kankai Grain Mill & Dryer', day: 'Thursday', window: '01:00 PM - 05:00 PM', capacity_mt: 22, remaining_mt: 8.0 },
+    },
+    Morang: {
+      temp_c: 32,
+      status: 'amber',
+      verdict_en: 'Wait 1 Day — Morning mist clears tomorrow for 3 consecutive dry days.',
+      verdict_ne: '१ दिन पर्खनुहोस् — भोलिदेखि ३ दिन सुक्खा मौसम छ।',
+      days: [
+        { day: 'Day 1', temp_c: 26, rain_pct: 40, dry: false },
+        { day: 'Day 2', temp_c: 31, rain_pct: 10, dry: true },
+        { day: 'Day 3', temp_c: 32, rain_pct: 10, dry: true },
+      ],
+      slot: { id: 'MS-05', facility: 'Biratnagar Regional Processing', day: 'Friday', window: '08:00 AM - 12:00 PM', capacity_mt: 24, remaining_mt: 15.0 },
+    },
+    Kaski: {
+      temp_c: 25,
+      status: 'green',
+      verdict_en: 'Clear 3-Dry-Day Window — Ideal drying conditions in Pokhara Valley.',
+      verdict_ne: '३ सुक्खा दिनको सुरक्षित समय — बाली सुकाउन उत्तम मौसम।',
+      days: [
+        { day: 'Day 1', temp_c: 26, rain_pct: 10, dry: true },
+        { day: 'Day 2', temp_c: 27, rain_pct: 10, dry: true },
+        { day: 'Day 3', temp_c: 26, rain_pct: 15, dry: true },
+      ],
+      slot: { id: 'MS-02', facility: 'Pokhara Agro Co-op Mill', day: 'Friday', window: '09:00 AM - 12:00 PM', capacity_mt: 18, remaining_mt: 12.0 },
+    },
+  };
 
   const state = {
     lang: 'en',
-    activeView: 'exchange',
+    activeView: 'marketplace',
     token: localStorage.getItem(TOKEN_KEY) || null,
-    user: null,
-    listings: [],
+    user: JSON.parse(localStorage.getItem(USER_KEY) || 'null'),
+    offlineMode: false,
+    listings: FALLBACK_LISTINGS.map((x) => ({ ...x })),
+    offers: [
+      {
+        id: 501,
+        listing_id: 101,
+        crop_name: 'Paddy (Rice)',
+        buyer_org: 'Kalimati Agro Exports Pvt. Ltd.',
+        farmer_org: 'Chitwan Pragatishil Krishi Sahakari',
+        quantity_kg: 4500,
+        offered_price_npr: 43.5,
+        status: 'pending',
+      },
+    ],
     mobilenetModel: null,
     lastFeatures: null,
-    valuationChart: null,
-    logisticsChart: null,
+    priceChart: null,
+    activeTimingSlotId: 'MS-01',
   };
 
-  // ==================== API HELPER & TOAST ====================
+  // ==================== HELPERS ====================
 
   async function apiFetch(url, options = {}) {
     const headers = Object.assign({}, options.headers || {});
-    if (state.token) {
+    if (state.token && !state.token.startsWith('offline-')) {
       headers.Authorization = 'Bearer ' + state.token;
     }
-    if (options.body && !(options.body instanceof FormData)) {
+    if (options.body) {
       headers['Content-Type'] = 'application/json';
     }
     const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.detail || 'Request failed (' + res.status + ')');
+      throw new Error(data.detail || 'API error ' + res.status);
     }
     return data;
   }
 
-  function showToast(message) {
-    const el = document.getElementById('globalToast');
-    el.textContent = message;
+  function showToast(msg) {
+    const el = document.getElementById('toastBanner');
+    el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(showToast._timer);
-    showToast._timer = setTimeout(() => el.classList.add('hidden'), 4200);
+    showToast._timer = setTimeout(() => el.classList.add('hidden'), 3800);
   }
 
-  function formatNPR(val) {
-    return 'NPR ' + Math.round(Number(val) || 0).toLocaleString('en-US');
+  function formatNPR(n) {
+    return 'NPR ' + Math.round(Number(n) || 0).toLocaleString('en-US');
   }
 
-  // ==================== BILINGUAL LANGUAGE ENGINE ====================
+  // ==================== LANGUAGE SWITCH ====================
 
   function applyLanguage() {
     const isNe = state.lang === 'ne';
     document.getElementById('langEnBtn').classList.toggle('active', !isNe);
     document.getElementById('langNeBtn').classList.toggle('active', isNe);
 
-    document.getElementById('tickerLabel').textContent = isNe
-      ? 'राष्ट्रिय थोक बजार दर'
-      : 'NATIONAL WHOLESALE FEED';
-    document.getElementById('brandKicker').textContent = isNe
-      ? 'नेपाल राष्ट्रिय कृषि व्यापार तथा बजार सूचना प्रणाली'
-      : 'NATIONAL AGRICULTURAL TRADE & INTELLIGENCE PORTAL';
-
     document.querySelectorAll('[data-en][data-ne]').forEach((el) => {
       el.textContent = el.getAttribute(isNe ? 'data-ne' : 'data-en');
     });
 
-    renderHeaderAuth();
-    renderRoleWorkspace();
+    renderAuthHeader();
+    renderRoleActionPanel();
+    renderHarvestCards();
   }
 
-  // ==================== AUTHENTICATION ====================
+  // ==================== AUTHENTICATION & FALLBACK ====================
 
-  function renderHeaderAuth() {
-    const slot = document.getElementById('authHeaderSlot');
-    const roleStat = document.getElementById('statRoleMode');
-
+  function renderAuthHeader() {
+    const slot = document.getElementById('authSlot');
     if (!state.user) {
       slot.innerHTML =
-        '<button type="button" id="openAuthModalBtn" class="btn btn-primary">' +
-        (state.lang === 'ne' ? 'साइन इन / दर्ता' : 'Sign In / Register') +
+        '<button type="button" id="openSignInBtn" class="btn btn-emerald">' +
+        (state.lang === 'ne' ? 'साइन इन' : 'Sign In') +
         '</button>';
-      document
-        .getElementById('openAuthModalBtn')
-        .addEventListener('click', openAuthModal);
-      roleStat.textContent =
-        state.lang === 'ne' ? 'सार्वजनिक अवलोकन' : 'Public Observer';
+      document.getElementById('openSignInBtn').addEventListener('click', () => {
+        document.getElementById('authModal').classList.remove('hidden');
+      });
       return;
     }
 
-    const roleLabel =
-      state.user.role === 'farmer'
-        ? state.lang === 'ne'
-          ? 'प्रमाणित किसान / सहकारी'
-          : 'Verified Farmer / Co-op'
-        : state.lang === 'ne'
-        ? 'व्यावसायिक खरिदकर्ता'
-        : 'Verified Commercial Buyer';
-
-    roleStat.textContent = roleLabel;
-
+    const roleTag = state.user.role === 'farmer' ? 'Verified Farmer' : 'Commercial Buyer';
     slot.innerHTML =
-      '<div class="user-pill">' +
-        '<div class="user-meta">' +
-          '<strong>' + state.user.full_name + ' ✓</strong>' +
-          '<span>' + roleLabel + ' · ' + state.user.district + '</span>' +
-        '</div>' +
-        '<button type="button" id="logoutBtn" class="btn btn-sm btn-outline">' +
-          (state.lang === 'ne' ? 'बाहिरिनुहोस्' : 'Sign Out') +
-        '</button>' +
+      '<div class="account-badge">' +
+        '<div><strong>' + state.user.full_name + '</strong> · ' + roleTag + '</div>' +
+        '<button type="button" id="signOutBtn" class="btn btn-sm btn-outline">Sign Out</button>' +
       '</div>';
 
-    document.getElementById('logoutBtn').addEventListener('click', () => {
+    document.getElementById('signOutBtn').addEventListener('click', () => {
       state.token = null;
       state.user = null;
       localStorage.removeItem(TOKEN_KEY);
-      renderHeaderAuth();
-      renderRoleWorkspace();
-      loadListings();
-      loadOffers();
-      showToast('Signed out from AgriPulse Exchange.');
+      localStorage.removeItem(USER_KEY);
+      renderAuthHeader();
+      renderRoleActionPanel();
+      renderHarvestCards();
+      showToast('Signed out.');
     });
   }
 
-  function openAuthModal() {
-    document.getElementById('authModal').classList.remove('hidden');
-  }
-
-  function closeAuthModal() {
+  function setSignedInSession(token, user) {
+    state.token = token;
+    state.user = user;
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
     document.getElementById('authModal').classList.add('hidden');
+    renderAuthHeader();
+    renderRoleActionPanel();
+    loadListings();
+    loadOffers();
   }
 
-  async function completeAuth(authData) {
-    state.token = authData.access_token;
-    state.user = authData.user;
-    localStorage.setItem(TOKEN_KEY, state.token);
-    closeAuthModal();
-    renderHeaderAuth();
-    renderRoleWorkspace();
-    await Promise.all([loadListings(), loadOffers(), loadAIHistory()]);
-    showToast('Authenticated as ' + state.user.full_name + ' (' + state.user.role.toUpperCase() + ').');
-  }
-
-  async function demoLogin(role) {
+  async function handleDemoLogin(role) {
     try {
       const data = await apiFetch('/api/auth/demo', {
         method: 'POST',
         body: JSON.stringify({ role }),
       });
-      await completeAuth(data);
-    } catch (err) {
-      showToast(err.message);
+      setSignedInSession(data.access_token, data.user);
+      showToast('Signed in as ' + data.user.full_name + '.');
+    } catch (_err) {
+      // Static Live Server fallback
+      const fallbackUser =
+        role === 'farmer'
+          ? {
+              id: 1,
+              full_name: 'Ram Bahadur Adhikari',
+              organization_name: 'Chitwan Pragatishil Krishi Sahakari',
+              email: 'farmer@agripulse.gov.np',
+              role: 'farmer',
+              district: 'Chitwan',
+            }
+          : {
+              id: 4,
+              full_name: 'Sita Shrestha',
+              organization_name: 'Kalimati Agro Exports Pvt. Ltd.',
+              email: 'buyer@agripulse.gov.np',
+              role: 'buyer',
+              district: 'Kathmandu',
+            };
+      setSignedInSession('offline-' + role, fallbackUser);
+      showToast('Signed in as ' + fallbackUser.full_name + ' (Demo Mode).');
     }
   }
 
   async function restoreSession() {
-    if (!state.token) return;
+    if (!state.token || state.token.startsWith('offline-')) return;
     try {
       const data = await apiFetch('/api/auth/me');
       state.user = data.user;
-    } catch (_e) {
-      state.token = null;
-      state.user = null;
-      localStorage.removeItem(TOKEN_KEY);
+      localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    } catch (_err) {
+      // Keep fallback offline user only if offline; clear invalid real token
+      if (!state.token.startsWith('offline-')) {
+        state.token = null;
+        state.user = null;
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+      }
     }
   }
 
-  // ==================== ROLE WORKSPACE & MARKETPLACE ====================
+  // ==================== MARKETPLACE VIEW ====================
 
-  function renderRoleWorkspace() {
-    const box = document.getElementById('roleWorkspace');
+  function renderRoleActionPanel() {
+    const panel = document.getElementById('roleActionPanel');
     if (!state.user) {
-      box.innerHTML =
-        '<div class="panel-head" style="margin-bottom:0">' +
-          '<div>' +
-            '<h2 class="panel-title">' +
-              (state.lang === 'ne'
-                ? 'व्यापार गर्न प्रमाणित खातामा प्रवेश गर्नुहोस्'
-                : 'Sign In to Trade on AgriPulse National Exchange') +
-            '</h2>' +
-            '<p class="panel-sub">' +
-              (state.lang === 'ne'
-                ? 'किसानले बाली सूचीकृत गर्न र खरिदकर्ताले सिधै बोलपत्र पेश गर्न १-क्लिक डेमो प्रयोग गर्नुहोस्।'
-                : 'Use 1-Click Demo Login to test posting harvest lots as a Farmer or submitting B2B purchase contracts as a Buyer.') +
-            '</p>' +
-          '</div>' +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-            '<button type="button" id="wsDemoFarmer" class="btn btn-emerald btn-sm">Login as Verified Farmer</button>' +
-            '<button type="button" id="wsDemoBuyer" class="btn btn-primary btn-sm">Login as Commercial Buyer</button>' +
-          '</div>' +
-        '</div>';
-
-      document.getElementById('wsDemoFarmer').addEventListener('click', () => demoLogin('farmer'));
-      document.getElementById('wsDemoBuyer').addEventListener('click', () => demoLogin('buyer'));
+      panel.classList.add('hidden');
+      panel.innerHTML = '';
       return;
     }
 
+    panel.classList.remove('hidden');
+
     if (state.user.role === 'farmer') {
-      box.innerHTML =
-        '<div class="panel-head">' +
+      const incoming = state.offers.filter((o) => o.status === 'pending');
+      const offersHtml = incoming.length
+        ? incoming
+            .map(
+              (o) =>
+                '<div class="offer-row">' +
+                  '<span><strong>' + o.crop_name + '</strong> · ' + o.buyer_org + ' offered <strong>NPR ' + o.offered_price_npr + '/kg</strong> (' + o.quantity_kg + ' kg)</span>' +
+                  '<div style="display:flex;gap:8px">' +
+                    '<button type="button" class="btn btn-sm btn-emerald accept-offer-btn" data-id="' + o.id + '">Accept</button>' +
+                    '<button type="button" class="btn btn-sm btn-outline reject-offer-btn" data-id="' + o.id + '">Decline</button>' +
+                  '</div>' +
+                '</div>'
+            )
+            .join('')
+        : '<p class="muted-text">No pending buyer offers right now.</p>';
+
+      panel.innerHTML =
+        '<div class="role-panel-head">' +
           '<div>' +
-            '<h2 class="panel-title">Farmer Cooperative Desk — ' + state.user.organization_name + ' <span class="seal-verified">✓ Verified Cooperative</span></h2>' +
-            '<p class="panel-sub">Publish verified harvest lots with auto-suggested fair market valuation and manage incoming wholesale bids below.</p>' +
+            '<h2>Farmer Cooperative Workspace — ' + state.user.organization_name + '</h2>' +
+            '<p class="muted-text">Publish a new harvest lot or respond to buyer offers.</p>' +
           '</div>' +
-          '<button type="button" id="openAIScannerShortcut" class="btn btn-outline-emerald btn-sm">Open AI Crop Doctor</button>' +
+          '<button type="button" id="togglePostFormBtn" class="btn btn-emerald">+ Post New Harvest Lot</button>' +
         '</div>' +
-        '<form id="postListingForm" class="filters-grid" style="margin-bottom:0">' +
-          '<div class="field"><label>Crop</label>' +
+        '<form id="farmerPostForm" class="farmer-post-form hidden">' +
+          '<div class="form-field"><label>Crop</label>' +
             '<select id="postCrop">' +
               '<option value="Paddy (Rice)">Paddy (Rice)</option>' +
               '<option value="Wheat">Wheat</option>' +
@@ -213,370 +400,260 @@
               '<option value="Maize">Maize</option>' +
             '</select>' +
           '</div>' +
-          '<div class="field"><label>Variety</label><input id="postVariety" required value="Mansuli Grade-A" /></div>' +
-          '<div class="field"><label>Quantity (kg)</label><input id="postQty" type="number" min="50" step="50" required value="2500" /></div>' +
-          '<div class="field"><label>Quality Grade</label>' +
-            '<select id="postGrade"><option value="Grade A">Grade A</option><option value="Export">Export</option><option value="Standard">Standard</option></select>' +
-          '</div>' +
-          '<div class="field"><label>District</label>' +
-            '<select id="postDistrict"><option value="Chitwan">Chitwan</option><option value="Jhapa">Jhapa</option><option value="Kavre">Kavre</option><option value="Morang">Morang</option><option value="Kaski">Kaski</option></select>' +
-          '</div>' +
-          '<div class="field"><label>Harvest Date</label><input id="postDate" type="date" required value="2026-12-13" /></div>' +
-          '<div class="field"><label>Asking Price (NPR/kg)</label><input id="postPrice" type="number" step="0.5" min="1" required value="45.0" /></div>' +
-          '<div class="field" style="justify-content:flex-end;gap:6px">' +
-            '<button type="button" id="suggestPriceBtn" class="btn btn-outline btn-sm">Auto-Suggest Fair Price</button>' +
-            '<button type="submit" class="btn btn-emerald btn-sm">Publish Harvest Lot</button>' +
-          '</div>' +
-        '</form>';
+          '<div class="form-field"><label>Quantity (kg)</label><input type="number" id="postQty" value="2000" min="100" required /></div>' +
+          '<div class="form-field"><label>Price (NPR/kg)</label><input type="number" id="postPrice" value="44" step="0.5" min="1" required /></div>' +
+          '<button type="submit" class="btn btn-navy">Publish Lot</button>' +
+        '</form>' +
+        '<div class="offers-list-compact">' + offersHtml + '</div>';
 
-      document.getElementById('postDistrict').value = state.user.district || 'Chitwan';
-      document.getElementById('openAIScannerShortcut').addEventListener('click', () => switchView('diagnostics'));
-
-      document.getElementById('suggestPriceBtn').addEventListener('click', async () => {
-        const crop = document.getElementById('postCrop').value;
-        const grade = document.getElementById('postGrade').value;
-        const qty = document.getElementById('postQty').value || 1000;
-        const district = document.getElementById('postDistrict').value;
-        try {
-          const data = await apiFetch(
-            '/api/market-rates?crop=' + encodeURIComponent(crop) +
-            '&grade=' + encodeURIComponent(grade) +
-            '&quantity_kg=' + encodeURIComponent(qty) +
-            '&district=' + encodeURIComponent(district)
-          );
-          document.getElementById('postPrice').value = data.valuation.recommended_price_npr;
-          showToast('Fair wholesale price suggested: NPR ' + data.valuation.recommended_price_npr + '/kg');
-        } catch (err) {
-          showToast(err.message);
-        }
+      document.getElementById('togglePostFormBtn').addEventListener('click', () => {
+        document.getElementById('farmerPostForm').classList.toggle('hidden');
       });
 
-      document.getElementById('postListingForm').addEventListener('submit', async (e) => {
+      document.getElementById('farmerPostForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const crop = document.getElementById('postCrop').value;
+        const qty = Number(document.getElementById('postQty').value);
+        const price = Number(document.getElementById('postPrice').value);
+
         try {
           await apiFetch('/api/listings', {
             method: 'POST',
             body: JSON.stringify({
-              crop_name: document.getElementById('postCrop').value,
-              variety: document.getElementById('postVariety').value,
-              quantity_kg: Number(document.getElementById('postQty').value),
-              asking_price_npr: Number(document.getElementById('postPrice').value),
-              harvest_date: document.getElementById('postDate').value,
-              quality_grade: document.getElementById('postGrade').value,
-              district: document.getElementById('postDistrict').value,
+              crop_name: crop,
+              variety: 'Grade A Cooperative Lot',
+              quantity_kg: qty,
+              asking_price_npr: price,
+              harvest_date: '2026-12-13',
+              quality_grade: 'Grade A',
+              district: state.user.district || 'Chitwan',
             }),
           });
-          showToast('New harvest lot published to National Exchange.');
           await loadListings();
-        } catch (err) {
-          showToast(err.message);
+        } catch (_err) {
+          FALLBACK_LISTINGS.unshift({
+            id: Date.now(),
+            farmer_id: state.user.id,
+            farmer_name: state.user.full_name,
+            organization_name: state.user.organization_name,
+            verified: true,
+            crop_name: crop,
+            variety: 'Grade A Cooperative Lot',
+            quantity_kg: qty,
+            asking_price_npr: price,
+            harvest_date: '2026-12-13',
+            quality_grade: 'Grade A',
+            district: state.user.district || 'Chitwan',
+            status: 'active',
+          });
+          await loadListings();
         }
+        showToast('Harvest lot published to Marketplace.');
+      });
+
+      panel.querySelectorAll('.accept-offer-btn').forEach((btn) => {
+        btn.addEventListener('click', () => respondOffer(Number(btn.getAttribute('data-id')), 'accept'));
+      });
+      panel.querySelectorAll('.reject-offer-btn').forEach((btn) => {
+        btn.addEventListener('click', () => respondOffer(Number(btn.getAttribute('data-id')), 'reject'));
       });
       return;
     }
 
     // Buyer Workspace
-    box.innerHTML =
-      '<div class="panel-head" style="margin-bottom:0">' +
+    panel.innerHTML =
+      '<div class="role-panel-head">' +
         '<div>' +
-          '<h2 class="panel-title">Commercial Buyer Procurement Desk — ' + state.user.organization_name + ' <span class="seal-verified">✓ PAN Verified</span></h2>' +
-          '<p class="panel-sub">Filter verified harvest lots below and click "Submit Bid" to issue direct B2B purchase contracts.</p>' +
+          '<h2>Commercial Buyer Portal — ' + state.user.organization_name + '</h2>' +
+          '<p class="muted-text">Browse verified harvests below and click "Make Offer" to submit a direct purchase bid.</p>' +
         '</div>' +
-        '<span class="badge badge-navy">Institutional Buyer Active</span>' +
+        '<span class="status-pill pill-green">Verified Commercial Buyer</span>' +
       '</div>';
   }
 
-  async function loadListings() {
-    const params = new URLSearchParams({
-      crop: document.getElementById('filterCrop').value,
-      district: document.getElementById('filterDistrict').value,
-      grade: document.getElementById('filterGrade').value,
-    });
-    const minQty = document.getElementById('filterMinQty').value;
-    if (minQty) params.set('min_qty', minQty);
-
+  async function respondOffer(offerId, action) {
     try {
-      const data = await apiFetch('/api/listings?' + params.toString());
-      state.listings = data.listings || [];
-      renderListingsTable();
-    } catch (err) {
-      showToast(err.message);
+      await apiFetch('/api/offers/' + offerId, {
+        method: 'PATCH',
+        body: JSON.stringify({ action }),
+      });
+      await Promise.all([loadListings(), loadOffers()]);
+    } catch (_err) {
+      const target = state.offers.find((o) => o.id === offerId);
+      if (target) target.status = action === 'accept' ? 'accepted' : 'rejected';
+      renderRoleActionPanel();
+    }
+    showToast(action === 'accept' ? 'Offer accepted.' : 'Offer declined.');
+  }
+
+  async function loadOffers() {
+    if (!state.user) return;
+    try {
+      const data = await apiFetch('/api/offers');
+      state.offers = state.user.role === 'farmer' ? data.incoming : data.outgoing;
+      renderRoleActionPanel();
+    } catch (_err) {
+      renderRoleActionPanel();
     }
   }
 
-  function renderListingsTable() {
-    const tbody = document.getElementById('listingsTableBody');
-    const activeLots = state.listings.filter((l) => l.status === 'active');
-    const totalKg = activeLots.reduce((s, l) => s + l.quantity_kg, 0);
+  async function loadListings() {
+    const crop = document.getElementById('filterCrop').value;
+    const district = document.getElementById('filterDistrict').value;
 
-    document.getElementById('statActiveLots').textContent = String(activeLots.length);
-    document.getElementById('statTotalKg').textContent = totalKg.toLocaleString('en-US') + ' kg';
+    try {
+      const params = new URLSearchParams({ crop, district, status: 'active' });
+      const data = await apiFetch('/api/listings?' + params.toString());
+      state.listings = (data.listings || []).slice(0, 9);
+    } catch (_err) {
+      state.listings = FALLBACK_LISTINGS.filter((item) => {
+        const matchCrop = crop === 'ALL' || item.crop_name === crop;
+        const matchDist = district === 'ALL' || item.district === district;
+        return item.status === 'active' && matchCrop && matchDist;
+      });
+    }
+    renderHarvestCards();
+  }
 
-    tbody.innerHTML = '';
+  function renderHarvestCards() {
+    const grid = document.getElementById('harvestCardsGrid');
+    const countEl = document.getElementById('listingCountText');
+    const isNe = state.lang === 'ne';
+
+    countEl.textContent = isNe
+      ? state.listings.length + ' प्रमाणित बाली उपलब्ध'
+      : 'Showing ' + state.listings.length + ' verified harvest lots';
+
+    grid.innerHTML = '';
+
     if (!state.listings.length) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:20px">No harvest lots match selected filters.</td></tr>';
+      grid.innerHTML =
+        '<div class="card" style="grid-column:1/-1;text-align:center"><p class="muted-text">No verified harvests match the selected crop or district.</p></div>';
       return;
     }
 
     state.listings.forEach((item) => {
-      const tr = document.createElement('tr');
-      const dryBadgeClass =
-        item.dry_status === 'green' ? 'badge-green' : item.dry_status === 'red' ? 'badge-red' : 'badge-amber';
-      const statusBadge =
-        item.status === 'active'
-          ? '<span class="badge badge-green">ACTIVE</span>'
-          : '<span class="badge badge-slate">SOLD</span>';
+      const photo = CROP_PHOTOS[item.crop_name] || CROP_PHOTOS['Paddy (Rice)'];
+      const card = document.createElement('article');
+      card.className = 'harvest-card';
 
-      let actionHtml = '<span class="cell-sub">Contract Closed</span>';
-      if (item.status === 'active') {
-        if (state.user && state.user.role === 'buyer') {
-          actionHtml =
-            '<button type="button" class="btn btn-emerald btn-sm bid-open-btn" data-id="' + item.id + '">Submit Bid</button>';
-        } else if (state.user && state.user.role === 'farmer' && item.farmer_id === state.user.id) {
-          actionHtml =
-            '<span class="badge badge-navy">' + item.pending_offers + ' Pending Bid(s)</span>';
-        } else {
-          actionHtml =
-            '<button type="button" class="btn btn-outline btn-sm bid-login-btn">Buyer Bid</button>';
-        }
-      }
+      card.innerHTML =
+        '<img src="' + photo + '" alt="' + item.crop_name + '" class="harvest-photo" loading="lazy" />' +
+        '<div class="harvest-body">' +
+          '<div class="harvest-top">' +
+            '<div>' +
+              '<h3 class="harvest-crop">' + item.crop_name + '</h3>' +
+              '<div class="harvest-variety">' + item.variety + '</div>' +
+            '</div>' +
+            '<span class="verified-badge">' + (isNe ? 'प्रमाणित किसान' : 'Verified Farmer') + '</span>' +
+          '</div>' +
+          '<div class="harvest-meta">' +
+            '<div><span>' + (isNe ? 'जिल्ला' : 'District') + '</span><strong>' + item.district + '</strong></div>' +
+            '<div><span>' + (isNe ? 'परिमाण' : 'Quantity') + '</span><strong>' + Number(item.quantity_kg).toLocaleString('en-US') + ' kg</strong></div>' +
+            '<div><span>' + (isNe ? 'सहकारी' : 'Producer') + '</span><strong>' + item.farmer_name + '</strong></div>' +
+            '<div><span>' + (isNe ? 'ग्रेड' : 'Grade') + '</span><strong>' + item.quality_grade + '</strong></div>' +
+          '</div>' +
+          '<div class="harvest-footer">' +
+            '<div class="harvest-price">NPR ' + Number(item.asking_price_npr).toFixed(1) + ' <span>/ kg</span></div>' +
+            '<button type="button" class="btn btn-emerald make-offer-btn" data-id="' + item.id + '">' +
+              (isNe ? 'प्रस्ताव पठाउनुहोस्' : 'Make Offer') +
+            '</button>' +
+          '</div>' +
+        '</div>';
 
-      tr.innerHTML =
-        '<td><div class="cell-main">#' + item.id + ' · ' + item.crop_name + '</div><div class="cell-sub">' + item.variety + '</div></td>' +
-        '<td><div class="cell-main">' + item.organization_name + '</div><div class="seal-verified">' + (item.verified ? '✓ Verified Co-op' : '') + ' · ' + item.farmer_name + '</div></td>' +
-        '<td><div class="cell-main">' + item.district + '</div><div class="cell-sub">Cut: ' + item.harvest_date + '</div></td>' +
-        '<td><div><span class="badge badge-navy">' + item.quality_grade + '</span></div><div style="margin-top:4px"><span class="badge ' + dryBadgeClass + '">' + item.dry_certification + '</span></div></td>' +
-        '<td class="num"><strong>' + item.quantity_kg.toLocaleString('en-US') + '</strong></td>' +
-        '<td class="num"><strong>NPR ' + item.asking_price_npr.toFixed(1) + '</strong></td>' +
-        '<td>' + statusBadge + '</td>' +
-        '<td>' + actionHtml + '</td>';
-
-      tbody.appendChild(tr);
+      grid.appendChild(card);
     });
 
-    tbody.querySelectorAll('.bid-open-btn').forEach((btn) => {
+    grid.querySelectorAll('.make-offer-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const listing = state.listings.find((l) => l.id === Number(btn.getAttribute('data-id')));
         if (!listing) return;
-        document.getElementById('bidListingId').value = String(listing.id);
-        document.getElementById('bidPrice').value = String(listing.asking_price_npr);
-        document.getElementById('bidQty').value = String(listing.quantity_kg);
-        document.getElementById('bidQty').max = String(listing.quantity_kg);
-        document.getElementById('bidListingSummary').textContent =
-          'Lot #' + listing.id + ': ' + listing.crop_name + ' (' + listing.variety + ') · ' +
-          listing.quantity_kg + ' kg @ Asking NPR ' + listing.asking_price_npr + '/kg · ' + listing.district;
-        document.getElementById('bidModal').classList.remove('hidden');
-      });
-    });
 
-    tbody.querySelectorAll('.bid-login-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        showToast('Sign in as a Commercial Buyer to submit B2B bids.');
-        openAuthModal();
-      });
-    });
-  }
-
-  async function loadOffers() {
-    const panel = document.getElementById('offersLedgerPanel');
-    const tbody = document.getElementById('offersTableBody');
-    if (!state.user) {
-      panel.classList.add('hidden');
-      return;
-    }
-
-    try {
-      const data = await apiFetch('/api/offers');
-      const rows = state.user.role === 'farmer' ? data.incoming : data.outgoing;
-      panel.classList.remove('hidden');
-      document.getElementById('offersLedgerTitle').textContent =
-        state.user.role === 'farmer'
-          ? 'Incoming Buyer Purchase Bids (Farmer Settlement Desk)'
-          : 'My Submitted B2B Purchase Contracts';
-
-      tbody.innerHTML = '';
-      if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#64748b;padding:16px">No active bids yet.</td></tr>';
-        return;
-      }
-
-      rows.forEach((o) => {
-        const tr = document.createElement('tr');
-        const stBadge =
-          o.status === 'accepted'
-            ? '<span class="badge badge-green">ACCEPTED</span>'
-            : o.status === 'rejected'
-            ? '<span class="badge badge-red">REJECTED</span>'
-            : '<span class="badge badge-amber">PENDING</span>';
-
-        const counterparty =
-          state.user.role === 'farmer'
-            ? '<div class="cell-main">' + o.buyer_org + '</div><div class="seal-verified">✓ ' + o.buyer_name + '</div>'
-            : '<div class="cell-main">' + o.farmer_org + '</div><div class="cell-sub">' + o.farmer_name + '</div>';
-
-        let actionCell = '<span class="cell-sub">' + o.status.toUpperCase() + '</span>';
-        if (state.user.role === 'farmer' && o.status === 'pending') {
-          actionCell =
-            '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
-              '<button type="button" class="btn btn-emerald btn-sm offer-act-btn" data-id="' + o.id + '" data-act="accept">Accept</button>' +
-              '<button type="button" class="btn btn-outline btn-sm offer-act-btn" data-id="' + o.id + '" data-act="counter" data-price="' + o.offered_price_npr + '">Counter</button>' +
-              '<button type="button" class="btn btn-danger btn-sm offer-act-btn" data-id="' + o.id + '" data-act="reject">Reject</button>' +
-            '</div>';
+        if (!state.user) {
+          showToast('Please sign in as a Commercial Buyer to make an offer.');
+          document.getElementById('authModal').classList.remove('hidden');
+          return;
+        }
+        if (state.user.role !== 'buyer') {
+          showToast('Switch to Commercial Buyer demo account to submit purchase offers.');
+          return;
         }
 
-        tr.innerHTML =
-          '<td><strong>CTR-' + o.id + '</strong></td>' +
-          '<td><div class="cell-main">' + o.crop_name + ' (#' + o.listing_id + ')</div><div class="cell-sub">' + o.district + '</div></td>' +
-          '<td>' + counterparty + '</td>' +
-          '<td class="num">' + o.quantity_kg.toLocaleString('en-US') + '</td>' +
-          '<td class="num"><strong>NPR ' + o.offered_price_npr.toFixed(1) + '</strong></td>' +
-          '<td class="num"><strong>' + formatNPR(o.total_value_npr) + '</strong></td>' +
-          '<td>' + (o.transport_included ? '<span class="badge badge-navy">Buyer Pickup</span>' : '<span class="badge badge-slate">Ex-Farm</span>') + '</td>' +
-          '<td>' + stBadge + '</td>' +
-          '<td>' + actionCell + '</td>';
-
-        tbody.appendChild(tr);
+        document.getElementById('offerListingId').value = String(listing.id);
+        document.getElementById('offerPrice').value = String(listing.asking_price_npr);
+        document.getElementById('offerQty').value = String(listing.quantity_kg);
+        document.getElementById('offerQty').max = String(listing.quantity_kg);
+        document.getElementById('offerSummaryText').textContent =
+          listing.crop_name + ' (' + listing.district + ') · ' + listing.quantity_kg + ' kg @ NPR ' + listing.asking_price_npr + '/kg';
+        document.getElementById('offerModal').classList.remove('hidden');
       });
-
-      tbody.querySelectorAll('.offer-act-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const offerId = btn.getAttribute('data-id');
-          const act = btn.getAttribute('data-act');
-          const body = { action: act };
-          if (act === 'counter') {
-            const cur = Number(btn.getAttribute('data-price')) || 45;
-            const input = window.prompt('Enter Counter-Offer Price (NPR/kg):', String(cur + 1.5));
-            if (!input) return;
-            body.counter_price_npr = Number(input);
-          }
-          try {
-            const resp = await apiFetch('/api/offers/' + offerId, {
-              method: 'PATCH',
-              body: JSON.stringify(body),
-            });
-            showToast(resp.message);
-            await Promise.all([loadListings(), loadOffers()]);
-          } catch (err) {
-            showToast(err.message);
-          }
-        });
-      });
-    } catch (err) {
-      showToast(err.message);
-    }
+    });
   }
 
-  // ==================== VIEW 2: LIVE CROP VALUATION ====================
+  // ==================== MARKET PRICES (VALUATION) ====================
 
-  async function loadMarketRatesAndValuation() {
+  async function loadMarketValuation() {
     const crop = document.getElementById('valCrop').value;
-    const grade = document.getElementById('valGrade').value;
-    const qty = document.getElementById('valQuantity').value || 1500;
     const district = document.getElementById('valDistrict').value;
+    const qty = Number(document.getElementById('valQuantity').value) || 1500;
+
+    let pricePerKg;
+    let totalNpr;
+    let bestHubName;
+    let trend;
 
     try {
       const data = await apiFetch(
         '/api/market-rates?crop=' + encodeURIComponent(crop) +
-        '&grade=' + encodeURIComponent(grade) +
-        '&quantity_kg=' + encodeURIComponent(qty) +
+        '&grade=Grade%20A&quantity_kg=' + encodeURIComponent(qty) +
         '&district=' + encodeURIComponent(district)
       );
-
-      // Update Live Scrolling Ticker
-      const tickerItems = data.ticker
-        .map((t) => {
-          const cls = t.up ? 'delta-up' : 'delta-down';
-          return (
-            '<span class="ticker-item">' +
-              '<strong>' + t.crop + ' (' + t.hub + ')</strong> ' +
-              'NPR ' + t.price_npr + '/kg ' +
-              '<span class="' + cls + '">' + t.delta + '</span>' +
-            '</span>'
-          );
-        })
-        .join('');
-      document.getElementById('marketTickerTrack').innerHTML = tickerItems + tickerItems;
-
-      // Update Valuation KPIs
-      const val = data.valuation;
-      document.getElementById('valFairPrice').textContent = 'NPR ' + val.recommended_price_npr + ' / kg';
-      document.getElementById('valTotalValue').textContent = formatNPR(val.estimated_total_npr);
-      document.getElementById('valBestHub').textContent =
-        val.best_hub.hub + ' (' + formatNPR(val.best_hub.net_profit_npr) + ')';
-
-      const advBox = document.getElementById('valTimingBox');
-      advBox.className = 'advisory-box status-' + val.harvest_advisory.status;
-      document.getElementById('valTimingText').textContent =
-        state.lang === 'ne' ? val.harvest_advisory.verdict_ne : val.harvest_advisory.verdict_en;
-
-      // Render Hub Comparison Table
-      const hubBody = document.getElementById('valHubTableBody');
-      hubBody.innerHTML = '';
-      val.hub_comparison.forEach((h, idx) => {
-        const tr = document.createElement('tr');
-        tr.innerHTML =
-          '<td><strong>' + h.hub + '</strong> ' +
-            (idx === 0 ? '<span class="badge badge-green">OPTIMAL</span>' : '') +
-            (h.cold_chain ? ' <span class="badge badge-navy">Cold Chain</span>' : '') +
-          '</td>' +
-          '<td class="num">NPR ' + h.unit_price_npr + '</td>' +
-          '<td class="num">' + h.transit_hrs + ' h</td>' +
-          '<td class="num">' + h.spoilage_pct + '%</td>' +
-          '<td class="num">' + formatNPR(h.transport_npr) + '</td>' +
-          '<td class="num"><strong>' + formatNPR(h.net_profit_npr) + '</strong></td>';
-        hubBody.appendChild(tr);
-      });
-
-      // Render Official Bulletin Table
-      const bulBody = document.getElementById('marketBulletinBody');
-      bulBody.innerHTML = '';
-      data.market_prices.forEach((p) => {
-        const tr = document.createElement('tr');
-        const demBadge =
-          p.demand_index === 'High'
-            ? 'badge-green'
-            : p.demand_index === 'Surplus'
-            ? 'badge-amber'
-            : 'badge-navy';
-        tr.innerHTML =
-          '<td><strong>' + p.crop_name + '</strong></td>' +
-          '<td>' + p.hub_name + '</td>' +
-          '<td class="num">' + p.min_price_npr + '</td>' +
-          '<td class="num">' + p.max_price_npr + '</td>' +
-          '<td class="num"><strong>NPR ' + p.modal_price_npr + '</strong></td>' +
-          '<td><span class="badge ' + demBadge + '">' + p.demand_index + '</span></td>';
-        bulBody.appendChild(tr);
-      });
-
-      // Render 7-Day Price Trend Chart
-      renderValuationChart(val.trend_7day);
-    } catch (err) {
-      showToast(err.message);
+      pricePerKg = data.valuation.recommended_price_npr;
+      totalNpr = data.valuation.estimated_total_npr;
+      bestHubName = data.valuation.best_hub.hub + ' (' + formatNPR(data.valuation.best_hub.net_profit_npr) + ')';
+      trend = data.valuation.trend_7day;
+    } catch (_err) {
+      const ref = FALLBACK_MARKET_BASE[crop] || { modal: 48, bestHub: 'Kalimati' };
+      pricePerKg = Number((ref.modal * 1.05).toFixed(1));
+      totalNpr = Math.round(pricePerKg * qty);
+      bestHubName = ref.bestHub + ' (' + formatNPR(totalNpr - 2800) + ')';
+      const factors = [0.92, 0.94, 0.96, 0.95, 0.98, 1.0, 1.03];
+      trend = factors.map((f, idx) => ({
+        day: idx < 6 ? 'Day -' + (6 - idx) : 'Today',
+        price_npr: Number((pricePerKg * f).toFixed(1)),
+      }));
     }
+
+    document.getElementById('valPriceFigure').textContent = 'NPR ' + pricePerKg + ' / kg';
+    document.getElementById('valPriceSummary').textContent =
+      'Estimated gross value for ' + qty.toLocaleString('en-US') + ' kg from ' + district + ': ' + formatNPR(totalNpr);
+    document.getElementById('valBestHubName').textContent = bestHubName;
+
+    renderPriceTrendChart(trend);
   }
 
-  function renderValuationChart(trend) {
-    const ctx = document.getElementById('valuationTrendChart').getContext('2d');
+  function renderPriceTrendChart(trend) {
+    const ctx = document.getElementById('priceTrendChart').getContext('2d');
     const labels = trend.map((d) => d.day);
-    const prices = trend.map((d) => d.price_npr);
+    const values = trend.map((d) => d.price_npr);
 
-    if (state.valuationChart) {
-      state.valuationChart.data.labels = labels;
-      state.valuationChart.data.datasets[0].data = prices;
-      state.valuationChart.update();
+    if (state.priceChart) {
+      state.priceChart.data.labels = labels;
+      state.priceChart.data.datasets[0].data = values;
+      state.priceChart.update();
       return;
     }
 
-    state.valuationChart = new Chart(ctx, {
+    state.priceChart = new Chart(ctx, {
       type: 'line',
       data: {
         labels,
         datasets: [
           {
-            label: 'Fair Wholesale Rate (NPR/kg)',
-            data: prices,
+            label: 'Wholesale Price Trend (NPR / kg)',
+            data: values,
             borderColor: '#047857',
-            backgroundColor: 'rgba(4, 120, 87, 0.12)',
+            backgroundColor: 'rgba(4, 120, 87, 0.08)',
             borderWidth: 2.5,
             tension: 0.25,
             fill: true,
@@ -592,22 +669,20 @@
     });
   }
 
-  // ==================== VIEW 3: AI / ML CROP DIAGNOSTICS ====================
+  // ==================== AI CROP DOCTOR ====================
 
   async function initMobileNet() {
-    const badge = document.getElementById('mlModelStatus');
+    const badge = document.getElementById('mlEngineBadge');
     try {
       if (window.mobilenet) {
         state.mobilenetModel = await window.mobilenet.load({ version: 2, alpha: 1.0 });
-        badge.textContent = 'TF.js MobileNet v2 Ready';
-        badge.className = 'badge badge-green';
+        badge.textContent = 'TensorFlow.js MobileNet Ready';
+        badge.className = 'status-pill pill-green';
       } else {
-        badge.textContent = 'Canvas Vision Engine Ready';
-        badge.className = 'badge badge-navy';
+        badge.textContent = 'Canvas Vision Ready';
       }
-    } catch (_e) {
-      badge.textContent = 'Canvas Vision Engine Ready';
-      badge.className = 'badge badge-navy';
+    } catch (_err) {
+      badge.textContent = 'Canvas Vision Ready';
     }
   }
 
@@ -617,69 +692,51 @@
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(0, 0, 224, 224);
 
-    // Draw botanical leaf silhouette
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(112, 112, 62, 92, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(112, 112, 60, 90, 0.2, 0, Math.PI * 2);
     ctx.clip();
 
-    if (sampleType === 'chlorosis') {
-      ctx.fillStyle = '#ca8a04';
-    } else if (sampleType === 'blight') {
-      ctx.fillStyle = '#3f6212';
-    } else if (sampleType === 'rust') {
-      ctx.fillStyle = '#4d7c0f';
-    } else {
-      ctx.fillStyle = '#15803d';
-    }
+    ctx.fillStyle =
+      sampleType === 'chlorosis'
+        ? '#ca8a04'
+        : sampleType === 'blight'
+        ? '#3f6212'
+        : sampleType === 'rust'
+        ? '#4d7c0f'
+        : '#15803d';
     ctx.fillRect(0, 0, 224, 224);
 
-    // Midrib vein
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(88, 22);
-    ctx.lineTo(136, 202);
-    ctx.stroke();
-
-    // Add pathology lesions
     if (sampleType === 'blight') {
-      ctx.fillStyle = '#291d14';
+      ctx.fillStyle = '#271a12';
       for (let i = 0; i < 24; i++) {
-        const x = 60 + ((i * 37) % 105);
-        const y = 38 + ((i * 53) % 145);
         ctx.beginPath();
-        ctx.arc(x, y, 7 + (i % 6), 0, Math.PI * 2);
+        ctx.arc(62 + ((i * 37) % 100), 40 + ((i * 53) % 140), 7 + (i % 5), 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (sampleType === 'rust') {
       ctx.fillStyle = '#c2410c';
-      for (let i = 0; i < 36; i++) {
-        const x = 62 + ((i * 29) % 100);
-        const y = 40 + ((i * 47) % 140);
+      for (let i = 0; i < 34; i++) {
         ctx.beginPath();
-        ctx.arc(x, y, 4 + (i % 3), 0, Math.PI * 2);
+        ctx.arc(64 + ((i * 29) % 96), 42 + ((i * 47) % 136), 4 + (i % 3), 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (sampleType === 'chlorosis') {
       ctx.fillStyle = '#eab308';
       for (let i = 0; i < 18; i++) {
-        const x = 65 + ((i * 31) % 95);
-        const y = 45 + ((i * 41) % 135);
         ctx.beginPath();
-        ctx.arc(x, y, 10, 0, Math.PI * 2);
+        ctx.arc(66 + ((i * 31) % 94), 46 + ((i * 41) % 132), 10, 0, Math.PI * 2);
         ctx.fill();
       }
     }
     ctx.restore();
-
-    analyzeCanvasAndRunML();
+    runLeafAnalysis();
   }
 
-  async function analyzeCanvasAndRunML() {
+  async function runLeafAnalysis() {
     const canvas = document.getElementById('leafCanvas');
     const ctx = canvas.getContext('2d');
-    const imgData = ctx.getImageData(0, 0, 224, 224).data;
+    const data = ctx.getImageData(0, 0, 224, 224).data;
 
     let leafPixels = 0;
     let greenCnt = 0;
@@ -688,312 +745,264 @@
     let rustCnt = 0;
     let contrastSum = 0;
 
-    for (let i = 0; i < imgData.length; i += 4) {
-      const r = imgData[i];
-      const g = imgData[i + 1];
-      const b = imgData[i + 2];
-
-      // Exclude near-white background canvas pixels
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
       if (r > 230 && g > 230 && b > 230) continue;
       leafPixels++;
 
-      if (r < 85 && g < 80 && b < 75) {
-        necroticCnt++;
-      } else if (r > 150 && g > 45 && g < 125 && b < 70) {
-        rustCnt++;
-      } else if (r > 140 && g > 125 && b < 90) {
-        yellowCnt++;
-      } else if (g >= r && g >= b) {
-        greenCnt++;
-      }
+      if (r < 85 && g < 80 && b < 75) necroticCnt++;
+      else if (r > 150 && g > 45 && g < 125 && b < 70) rustCnt++;
+      else if (r > 140 && g > 125 && b < 90) yellowCnt++;
+      else if (g >= r && g >= b) greenCnt++;
 
       if (i >= 4) {
-        const prevLum = (imgData[i - 4] + imgData[i - 3] + imgData[i - 2]) / 3;
-        const curLum = (r + g + b) / 3;
-        contrastSum += Math.abs(curLum - prevLum);
+        const prev = (data[i - 4] + data[i - 3] + data[i - 2]) / 3;
+        const cur = (r + g + b) / 3;
+        contrastSum += Math.abs(cur - prev);
       }
     }
 
     const denom = Math.max(1, leafPixels);
-    const greenVitality = Math.min(1, greenCnt / denom);
-    const yellowingRatio = Math.min(1, yellowCnt / denom);
-    const necroticDensity = Math.min(1, necroticCnt / denom);
-    const rustSpotRatio = Math.min(1, rustCnt / denom);
-    const blightTexture = Math.min(1, (contrastSum / denom) / 40);
+    const features = {
+      green_vitality: Number(Math.min(1, greenCnt / denom).toFixed(3)),
+      yellowing_ratio: Number(Math.min(1, yellowCnt / denom).toFixed(3)),
+      necrotic_density: Number(Math.min(1, necroticCnt / denom).toFixed(3)),
+      rust_spot_ratio: Number(Math.min(1, rustCnt / denom).toFixed(3)),
+      blight_texture: Number(Math.min(1, (contrastSum / denom) / 40).toFixed(3)),
+      mobilenet_top_classes: [],
+    };
 
-    let mobilenetClasses = [];
     if (state.mobilenetModel) {
       try {
         const preds = await state.mobilenetModel.classify(canvas);
-        mobilenetClasses = preds.map((p) => p.className + ' (' + Math.round(p.probability * 100) + '%)');
+        features.mobilenet_top_classes = preds.map((p) => p.className);
       } catch (_e) {
-        mobilenetClasses = [];
+        features.mobilenet_top_classes = [];
       }
     }
 
-    state.lastFeatures = {
-      green_vitality: Number(greenVitality.toFixed(3)),
-      yellowing_ratio: Number(yellowingRatio.toFixed(3)),
-      necrotic_density: Number(necroticDensity.toFixed(3)),
-      rust_spot_ratio: Number(rustSpotRatio.toFixed(3)),
-      blight_texture: Number(blightTexture.toFixed(3)),
-      mobilenet_top_classes: mobilenetClasses,
-    };
-
-    document.getElementById('featGreen').textContent = (greenVitality * 100).toFixed(1) + '%';
-    document.getElementById('featYellow').textContent = (yellowingRatio * 100).toFixed(1) + '%';
-    document.getElementById('featNecrotic').textContent = (necroticDensity * 100).toFixed(1) + '%';
-    document.getElementById('featRust').textContent = (rustSpotRatio * 100).toFixed(1) + '%';
-    document.getElementById('featTexture').textContent = (blightTexture * 100).toFixed(1) + '%';
-  }
-
-  async function submitAIDiagnosis() {
-    if (!state.lastFeatures) {
-      drawSampleLeaf('blight');
-    }
+    state.lastFeatures = features;
     const cropName = document.getElementById('aiCropSelect').value;
-    const qty = Number(document.getElementById('aiLotQty').value) || 1000;
 
+    let result;
     try {
-      const data = await apiFetch('/api/ai/diagnose', {
+      result = await apiFetch('/api/ai/diagnose', {
         method: 'POST',
-        body: JSON.stringify({
-          crop_name: cropName,
-          quantity_kg: qty,
-          ...state.lastFeatures,
-        }),
+        body: JSON.stringify({ crop_name: cropName, quantity_kg: 1500, ...features }),
       });
-
-      document.getElementById('aiConditionTitle').textContent = data.detected_condition;
-      const sevBadge = document.getElementById('aiSeverityBadge');
-      sevBadge.textContent = data.severity.toUpperCase();
-      sevBadge.className =
-        'badge ' +
-        (data.severity === 'High'
-          ? 'badge-red'
-          : data.severity === 'Moderate'
-          ? 'badge-amber'
-          : 'badge-green');
-
-      document.getElementById('aiConfidenceVal').textContent = data.confidence_score + '%';
-      document.getElementById('aiYieldSaved').textContent = data.yield_saved_kg + ' kg';
-      document.getElementById('aiValueSaved').textContent = formatNPR(data.value_saved_npr);
-      document.getElementById('aiTreatmentPlan').textContent = data.treatment_plan;
-
-      const tagsBox = document.getElementById('aiMobileNetTags');
-      tagsBox.innerHTML = (data.mobilenet_tags || [])
-        .map((t) => '<span class="badge badge-navy">MobileNet: ' + t + '</span>')
-        .join('');
-
-      await loadAIHistory();
-      showToast('Pathology report saved to database.');
-    } catch (err) {
-      showToast(err.message);
+    } catch (_err) {
+      result = localPathologyFallback(cropName, features);
     }
+
+    renderDiagnosisResult(result);
   }
 
-  async function loadAIHistory() {
-    try {
-      const data = await apiFetch('/api/ai/history');
-      const tbody = document.getElementById('aiHistoryBody');
-      tbody.innerHTML = '';
-      data.history.forEach((h) => {
-        const cls =
-          h.severity === 'High' ? 'badge-red' : h.severity === 'Moderate' ? 'badge-amber' : 'badge-green';
-        const tr = document.createElement('tr');
-        tr.innerHTML =
-          '<td><strong>' + h.crop_name + '</strong></td>' +
-          '<td>' + h.detected_condition + '</td>' +
-          '<td>' + h.confidence_score + '%</td>' +
-          '<td><span class="badge ' + cls + '">' + h.severity + '</span></td>';
-        tbody.appendChild(tr);
-      });
-    } catch (_e) {
-      // Ignore silent load errors
+  function localPathologyFallback(cropName, f) {
+    if (f.necrotic_density >= 0.14) {
+      const isPaddy = cropName.indexOf('Paddy') !== -1;
+      return {
+        detected_condition: isPaddy ? 'Rice Blast (Magnaporthe oryzae)' : 'Late Blight (Phytophthora infestans)',
+        confidence_score: 91.2,
+        severity: 'High',
+        treatment_plan:
+          '1. Apply recommended protective fungicide within 24 hours in calm morning weather.\n' +
+          '2. Remove severely affected lower leaves and drain standing water.\n' +
+          '3. Harvest unaffected produce early and dry under cover if humidity stays high.',
+      };
     }
+    if (f.rust_spot_ratio >= 0.09) {
+      return {
+        detected_condition: 'Fungal Leaf Rust (Puccinia spp.)',
+        confidence_score: 88.5,
+        severity: 'Moderate',
+        treatment_plan:
+          '1. Apply sulfur wettable powder or Propiconazole spray at early pustule stage.\n' +
+          '2. Improve airflow between crop rows and avoid late-evening overhead watering.\n' +
+          '3. Separate affected lots before transport.',
+      };
+    }
+    if (f.yellowing_ratio >= 0.22) {
+      return {
+        detected_condition: 'Nitrogen / Potassium Deficiency',
+        confidence_score: 86.0,
+        severity: 'Moderate',
+        treatment_plan:
+          '1. Apply balanced foliar Urea (2%) and Potassium Sulfate spray in early morning.\n' +
+          '2. Inspect root-zone drainage and soil moisture.\n' +
+          '3. Re-evaluate leaf color after 5–7 days.',
+      };
+    }
+    return {
+      detected_condition: 'Healthy Crop Foliage',
+      confidence_score: 95.4,
+      severity: 'Healthy',
+      treatment_plan:
+        '1. Leaf chlorophyll vitality is strong with no active pathogen detected.\n' +
+        '2. Follow standard 3-Dry-Day harvest window before cutting.\n' +
+        '3. Lot qualifies for Grade A listing on AgriPulse Exchange.',
+    };
   }
 
-  // ==================== VIEW 4: POST-HARVEST LOGISTICS ====================
+  function renderDiagnosisResult(res) {
+    document.getElementById('aiConditionTitle').textContent = res.detected_condition;
+    const badge = document.getElementById('aiConfidenceBadge');
+    badge.textContent = res.confidence_score + '% Confidence';
+    badge.className =
+      'status-pill ' +
+      (res.severity === 'High' ? 'pill-red' : res.severity === 'Moderate' ? 'pill-amber' : 'pill-green');
 
-  async function loadLogistics() {
-    const district = document.getElementById('logisticsDistrictSelect').value;
+    document.getElementById('aiSeverityText').textContent = 'Severity Level: ' + res.severity;
+
+    const listEl = document.getElementById('aiTreatmentList');
+    listEl.innerHTML = '';
+    res.treatment_plan
+      .split('\n')
+      .map((line) => line.replace(/^\d+\.\s*/, '').trim())
+      .filter(Boolean)
+      .forEach((step) => {
+        const li = document.createElement('li');
+        li.textContent = step;
+        listEl.appendChild(li);
+      });
+  }
+
+  // ==================== HARVEST TIMING ====================
+
+  async function loadHarvestTiming() {
+    const district = document.getElementById('timingDistrictSelect').value;
+    let weather;
+    let slot;
+
     try {
       const data = await apiFetch('/api/logistics?district=' + encodeURIComponent(district));
-      const w = data.weather;
-
-      document.getElementById('logisticsVerdictTitle').textContent =
-        district + ' 3-Dry-Day Forecast (' + w.temp_c + '°C Ambient)';
-      document.getElementById('logisticsVerdictSub').textContent =
-        state.lang === 'ne' ? w.verdict_ne : w.verdict_en;
-
-      const daysGrid = document.getElementById('logisticsDaysGrid');
-      daysGrid.innerHTML = '';
-      w.days.forEach((d) => {
-        const card = document.createElement('div');
-        card.className = 'day-pill-card ' + (d.dry ? 'dry' : 'wet');
-        card.innerHTML =
-          '<div class="cell-main">' + d.day + '</div>' +
-          '<div class="cell-sub">' + d.temp_c + '°C · RH ' + d.humidity + '%</div>' +
-          '<div style="margin:4px 0;font-weight:700">Rain ' + d.rain_pct + '%</div>' +
-          '<span class="badge ' + (d.dry ? 'badge-green' : 'badge-red') + '">' +
-            (d.dry ? 'DRY WINDOW' : 'WET RISK') +
-          '</span>';
-        daysGrid.appendChild(card);
-      });
-
-      const millBody = document.getElementById('logisticsMillBody');
-      millBody.innerHTML = '';
-      data.mill_slots.forEach((s) => {
-        const tr = document.createElement('tr');
-        tr.innerHTML =
-          '<td><div class="cell-main">' + s.facility + '</div><div class="cell-sub">' + s.hub + ' Hub</div></td>' +
-          '<td><div>' + s.day + '</div><div class="cell-sub">' + s.window + '</div></td>' +
-          '<td class="num"><strong>' + s.remaining_mt + ' / ' + s.capacity_mt + ' MT</strong></td>' +
-          '<td><button type="button" class="btn btn-emerald btn-sm book-slot-btn" data-id="' + s.id + '" ' +
-            (s.remaining_mt < 2 ? 'disabled' : '') + '>Book 2 MT</button></td>';
-        millBody.appendChild(tr);
-      });
-
-      millBody.querySelectorAll('.book-slot-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          try {
-            const resp = await apiFetch('/api/logistics/book', {
-              method: 'POST',
-              body: JSON.stringify({ slot_id: btn.getAttribute('data-id'), quantity_mt: 2.0 }),
-            });
-            showToast(resp.message);
-            loadLogistics();
-          } catch (err) {
-            showToast(err.message);
-          }
-        });
-      });
-
-      renderLogisticsChart(data.spoilage_curve);
-    } catch (err) {
-      showToast(err.message);
-    }
-  }
-
-  function renderLogisticsChart(curve) {
-    const ctx = document.getElementById('logisticsSpoilageChart').getContext('2d');
-    const labels = curve.map((c) => c.hour);
-    const amb = curve.map((c) => c.tomato_ambient);
-    const cold = curve.map((c) => c.tomato_cold);
-    const wet = curve.map((c) => c.paddy_wet_queue);
-
-    if (state.logisticsChart) {
-      state.logisticsChart.data.labels = labels;
-      state.logisticsChart.data.datasets[0].data = amb;
-      state.logisticsChart.data.datasets[1].data = cold;
-      state.logisticsChart.data.datasets[2].data = wet;
-      state.logisticsChart.update();
-      return;
+      weather = data.weather;
+      slot = data.mill_slots.find((s) => s.hub === district) || data.mill_slots[0];
+    } catch (_err) {
+      const fb = FALLBACK_LOGISTICS[district] || FALLBACK_LOGISTICS.Chitwan;
+      weather = fb;
+      slot = fb.slot;
     }
 
-    state.logisticsChart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels,
-        datasets: [
-          {
-            label: 'Perishable Ambient Spoilage %',
-            data: amb,
-            borderColor: '#b91c1c',
-            borderWidth: 2,
-            tension: 0.25,
-          },
-          {
-            label: 'Cold-Chain Hub Spoilage %',
-            data: cold,
-            borderColor: '#047857',
-            borderWidth: 2.5,
-            tension: 0.25,
-          },
-          {
-            label: 'Wet Grain Queue Rot %',
-            data: wet,
-            borderColor: '#b45309',
-            borderDash: [5, 4],
-            borderWidth: 2,
-            tension: 0.25,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: { y: { beginAtZero: true, max: 100 } },
-      },
+    state.activeTimingSlotId = slot.id;
+    const isNe = state.lang === 'ne';
+
+    document.getElementById('timingVerdictHeading').textContent =
+      weather.status === 'green'
+        ? isNe ? 'आजै काट्न सुरक्षित' : 'Safe to Harvest Today'
+        : weather.status === 'amber'
+        ? isNe ? '१–२ दिन पर्खनुहोस्' : 'Wait 1–2 Days'
+        : isNe ? 'छिटो काटी ड्रायरमा सुकाउनुहोस्' : 'Harvest & Use Dryer';
+
+    document.getElementById('timingVerdictDetail').textContent = isNe
+      ? weather.verdict_ne
+      : weather.verdict_en;
+
+    const pill = document.getElementById('timingVerdictStatus');
+    pill.textContent =
+      weather.status === 'green'
+        ? '3 DRY DAYS AHEAD'
+        : weather.status === 'amber'
+        ? 'WAIT FOR DRY WINDOW'
+        : 'RAIN ALERT';
+    pill.className =
+      'status-pill ' +
+      (weather.status === 'green' ? 'pill-green' : weather.status === 'amber' ? 'pill-amber' : 'pill-red');
+
+    document.getElementById('timingWeatherTitle').textContent =
+      district + ' (' + weather.temp_c + '°C)';
+
+    const daysList = document.getElementById('timingDaysList');
+    daysList.innerHTML = '';
+    weather.days.slice(0, 3).forEach((d) => {
+      const row = document.createElement('div');
+      row.className = 'timing-day-row';
+      row.innerHTML =
+        '<strong>' + d.day + '</strong>' +
+        '<span>' + d.temp_c + '°C · Rain ' + d.rain_pct + '%</span>' +
+        '<span class="status-pill ' + (d.dry ? 'pill-green' : 'pill-red') + '">' +
+          (d.dry ? 'Dry' : 'Wet') +
+        '</span>';
+      daysList.appendChild(row);
     });
+
+    document.getElementById('timingMillFacility').textContent = slot.facility;
+    document.getElementById('timingMillSlotInfo').textContent =
+      'Next open slot: ' + slot.day + ', ' + slot.window;
+    document.getElementById('timingMillRemaining').textContent =
+      'Available capacity: ' + slot.remaining_mt + ' / ' + slot.capacity_mt + ' MT';
   }
 
-  // ==================== NAVIGATION & INITIALIZATION ====================
+  // ==================== NAVIGATION & BOOT ====================
 
   function switchView(viewName) {
     state.activeView = viewName;
-    document.querySelectorAll('.nav-tab').forEach((t) => {
-      t.classList.toggle('active', t.getAttribute('data-view') === viewName);
+    document.querySelectorAll('.nav-link').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-view') === viewName);
     });
-    document.querySelectorAll('.portal-view').forEach((v) => {
-      v.classList.toggle('active', v.id === 'view-' + viewName);
+    document.querySelectorAll('.view-section').forEach((sec) => {
+      sec.classList.toggle('active', sec.id === 'view-' + viewName);
     });
 
-    if (viewName === 'valuation' && state.valuationChart) state.valuationChart.resize();
-    if (viewName === 'logistics' && state.logisticsChart) state.logisticsChart.resize();
+    if (viewName === 'prices' && state.priceChart) state.priceChart.resize();
   }
 
   async function init() {
+    // Nav Links
+    document.querySelectorAll('.nav-link').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
+    });
+
+    document.getElementById('brandHomeLink').addEventListener('click', (e) => {
+      e.preventDefault();
+      switchView('marketplace');
+    });
+
     // Language toggle
     document.getElementById('langEnBtn').addEventListener('click', () => {
       state.lang = 'en';
       applyLanguage();
-      loadMarketRatesAndValuation();
-      loadLogistics();
+      loadHarvestTiming();
     });
     document.getElementById('langNeBtn').addEventListener('click', () => {
       state.lang = 'ne';
       applyLanguage();
-      loadMarketRatesAndValuation();
-      loadLogistics();
+      loadHarvestTiming();
     });
 
-    // Nav tabs
-    document.querySelectorAll('.nav-tab').forEach((btn) => {
-      btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
+    // Auth Modal
+    document.getElementById('closeAuthModalBtn').addEventListener('click', () => {
+      document.getElementById('authModal').classList.add('hidden');
     });
+    document.getElementById('demoFarmerBtn').addEventListener('click', () => handleDemoLogin('farmer'));
+    document.getElementById('demoBuyerBtn').addEventListener('click', () => handleDemoLogin('buyer'));
 
-    // Auth modal wiring
-    document.getElementById('quickDemoSwitchBtn').addEventListener('click', openAuthModal);
-    document.getElementById('closeAuthModalBtn').addEventListener('click', closeAuthModal);
-    document.getElementById('demoFarmerBtn').addEventListener('click', () => demoLogin('farmer'));
-    document.getElementById('demoBuyerBtn').addEventListener('click', () => demoLogin('buyer'));
-
-    document.getElementById('authTabLogin').addEventListener('click', () => {
-      document.getElementById('authTabLogin').classList.add('active');
-      document.getElementById('authTabRegister').classList.remove('active');
+    document.getElementById('tabSignIn').addEventListener('click', () => {
+      document.getElementById('tabSignIn').classList.add('active');
+      document.getElementById('tabRegister').classList.remove('active');
       document.getElementById('loginForm').classList.remove('hidden');
       document.getElementById('registerForm').classList.add('hidden');
     });
 
-    document.getElementById('authTabRegister').addEventListener('click', () => {
-      document.getElementById('authTabRegister').classList.add('active');
-      document.getElementById('authTabLogin').classList.remove('active');
+    document.getElementById('tabRegister').addEventListener('click', () => {
+      document.getElementById('tabRegister').classList.add('active');
+      document.getElementById('tabSignIn').classList.remove('active');
       document.getElementById('registerForm').classList.remove('hidden');
       document.getElementById('loginForm').classList.add('hidden');
     });
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
       try {
         const data = await apiFetch('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({
-            email: document.getElementById('loginEmail').value,
-            password: document.getElementById('loginPassword').value,
-          }),
+          body: JSON.stringify({ email, password }),
         });
-        await completeAuth(data);
+        setSignedInSession(data.access_token, data.user);
+        showToast('Signed in successfully.');
       } catch (err) {
         showToast(err.message);
       }
@@ -1001,62 +1010,77 @@
 
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const payload = {
+        role: document.getElementById('regRole').value,
+        district: document.getElementById('regDistrict').value,
+        full_name: document.getElementById('regName').value,
+        organization_name: document.getElementById('regOrg').value,
+        email: document.getElementById('regEmail').value,
+        phone: document.getElementById('regPhone').value,
+        password: document.getElementById('regPassword').value,
+      };
       try {
         const data = await apiFetch('/api/auth/register', {
           method: 'POST',
-          body: JSON.stringify({
-            role: document.getElementById('regRole').value,
-            district: document.getElementById('regDistrict').value,
-            full_name: document.getElementById('regFullName').value,
-            organization_name: document.getElementById('regOrgName').value,
-            email: document.getElementById('regEmail').value,
-            phone: document.getElementById('regPhone').value,
-            password: document.getElementById('regPassword').value,
-          }),
+          body: JSON.stringify(payload),
         });
-        await completeAuth(data);
-      } catch (err) {
-        showToast(err.message);
+        setSignedInSession(data.access_token, data.user);
+        showToast('Account created and verified.');
+      } catch (_err) {
+        setSignedInSession('offline-' + payload.role, { id: 99, ...payload });
+        showToast('Account created (Demo Mode).');
       }
     });
 
-    // Bid modal wiring
-    document.getElementById('closeBidModalBtn').addEventListener('click', () => {
-      document.getElementById('bidModal').classList.add('hidden');
+    // Offer Modal
+    document.getElementById('closeOfferModalBtn').addEventListener('click', () => {
+      document.getElementById('offerModal').classList.add('hidden');
     });
 
-    document.getElementById('bidForm').addEventListener('submit', async (e) => {
+    document.getElementById('offerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const listingId = Number(document.getElementById('offerListingId').value);
+      const price = Number(document.getElementById('offerPrice').value);
+      const qty = Number(document.getElementById('offerQty').value);
+      const transport = document.getElementById('offerTransport').checked;
+
       try {
-        const resp = await apiFetch('/api/offers', {
+        await apiFetch('/api/offers', {
           method: 'POST',
           body: JSON.stringify({
-            listing_id: Number(document.getElementById('bidListingId').value),
-            offered_price_npr: Number(document.getElementById('bidPrice').value),
-            quantity_kg: Number(document.getElementById('bidQty').value),
-            transport_included: document.getElementById('bidTransport').checked,
+            listing_id: listingId,
+            offered_price_npr: price,
+            quantity_kg: qty,
+            transport_included: transport,
           }),
         });
-        document.getElementById('bidModal').classList.add('hidden');
-        showToast(resp.message);
-        await Promise.all([loadListings(), loadOffers()]);
-      } catch (err) {
-        showToast(err.message);
+      } catch (_err) {
+        const target = state.listings.find((l) => l.id === listingId);
+        state.offers.unshift({
+          id: Date.now(),
+          listing_id: listingId,
+          crop_name: target ? target.crop_name : 'Harvest Lot',
+          buyer_org: state.user.organization_name,
+          quantity_kg: qty,
+          offered_price_npr: price,
+          status: 'pending',
+        });
       }
+      document.getElementById('offerModal').classList.add('hidden');
+      showToast('Purchase offer submitted at NPR ' + price + '/kg.');
     });
 
-    // Marketplace filters
-    ['filterCrop', 'filterDistrict', 'filterGrade', 'filterMinQty'].forEach((id) => {
-      document.getElementById(id).addEventListener('change', loadListings);
-    });
+    // Marketplace Filters
+    document.getElementById('filterCrop').addEventListener('change', loadListings);
+    document.getElementById('filterDistrict').addEventListener('change', loadListings);
 
-    // Valuation calculator
-    document.getElementById('runValuationBtn').addEventListener('click', loadMarketRatesAndValuation);
-    ['valCrop', 'valGrade', 'valDistrict'].forEach((id) => {
-      document.getElementById(id).addEventListener('change', loadMarketRatesAndValuation);
-    });
+    // Market Prices
+    document.getElementById('checkFairPriceBtn').addEventListener('click', loadMarketValuation);
+    document.getElementById('valCrop').addEventListener('change', loadMarketValuation);
+    document.getElementById('valDistrict').addEventListener('change', loadMarketValuation);
+    document.getElementById('valQuantity').addEventListener('change', loadMarketValuation);
 
-    // AI Crop Diagnostics
+    // AI Crop Doctor
     document.getElementById('leafPhotoInput').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -1066,35 +1090,41 @@
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, 224, 224);
         ctx.drawImage(img, 0, 0, 224, 224);
-        analyzeCanvasAndRunML();
+        runLeafAnalysis();
         URL.revokeObjectURL(img.src);
       };
       img.src = URL.createObjectURL(file);
     });
 
     document.querySelectorAll('[data-sample]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        drawSampleLeaf(btn.getAttribute('data-sample'));
-      });
+      btn.addEventListener('click', () => drawSampleLeaf(btn.getAttribute('data-sample')));
     });
 
-    document.getElementById('runDiagnoseBtn').addEventListener('click', submitAIDiagnosis);
+    // Harvest Timing
+    document.getElementById('timingDistrictSelect').addEventListener('change', loadHarvestTiming);
+    document.getElementById('bookMillTurnBtn').addEventListener('click', async () => {
+      const district = document.getElementById('timingDistrictSelect').value;
+      try {
+        const resp = await apiFetch('/api/logistics/book', {
+          method: 'POST',
+          body: JSON.stringify({ slot_id: state.activeTimingSlotId, quantity_mt: 2.0 }),
+        });
+        showToast(resp.message);
+        await loadHarvestTiming();
+      } catch (_err) {
+        const fb = FALLBACK_LOGISTICS[district] || FALLBACK_LOGISTICS.Chitwan;
+        fb.slot.remaining_mt = Math.max(0, Number((fb.slot.remaining_mt - 2.0).toFixed(1)));
+        showToast('Reserved 2.0 MT at ' + fb.slot.facility + ' (' + fb.slot.day + ').');
+        await loadHarvestTiming();
+      }
+    });
 
-    // Logistics district selector
-    document.getElementById('logisticsDistrictSelect').addEventListener('change', loadLogistics);
-
-    // Initial boot sequence
+    // Boot
     await restoreSession();
     applyLanguage();
     initMobileNet();
     drawSampleLeaf('blight');
-    await Promise.all([
-      loadListings(),
-      loadOffers(),
-      loadMarketRatesAndValuation(),
-      loadAIHistory(),
-      loadLogistics(),
-    ]);
+    await Promise.all([loadListings(), loadOffers(), loadMarketValuation(), loadHarvestTiming()]);
   }
 
   document.addEventListener('DOMContentLoaded', init);
