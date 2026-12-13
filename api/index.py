@@ -653,7 +653,13 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
     token = create_access_token(user)
-    return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "role": user.role,
+        "full_name": user.full_name,
+        "user": serialize_user(user),
+    }
 
 
 @app.post("/api/auth/login")
@@ -663,7 +669,13 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     token = create_access_token(user)
-    return {"access_token": token, "token_type": "bearer", "user": serialize_user(user)}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "role": user.role,
+        "full_name": user.full_name,
+        "user": serialize_user(user),
+    }
 
 
 @app.get("/api/auth/me")

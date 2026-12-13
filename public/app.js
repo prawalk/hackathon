@@ -311,7 +311,24 @@
   // [GROUP 4: AUTHENTICATION & SESSION MANAGEMENT]
   // Contribution: Manages JWT session persistence, credential sign-in/registration, and navbar Log Out controls.
 
-  function openAuthModal(defaultTab = 'login', defaultRole = null) {
+  function selectAuthRole(role) {
+    const cleanRole = role === 'buyer' ? 'buyer' : 'farmer';
+    document.getElementById('regRole').value = cleanRole;
+
+    document.querySelectorAll('#authRoleCards .role-choice-card').forEach((card) => {
+      card.classList.toggle('active', card.getAttribute('data-auth-role') === cleanRole);
+    });
+
+    const isBuyer = cleanRole === 'buyer';
+    document.getElementById('loginSubmitBtn').textContent = isBuyer
+      ? 'Sign In as Buyer'
+      : 'Sign In as Seller';
+    document.getElementById('registerSubmitBtn').textContent = isBuyer
+      ? 'Create Buyer Account'
+      : 'Create Seller Account';
+  }
+
+  function openAuthModal(defaultTab = 'login', defaultRole = 'farmer') {
     const modal = document.getElementById('authModal');
     modal.classList.remove('hidden');
 
@@ -321,30 +338,51 @@
     document.getElementById('loginForm').classList.toggle('hidden', isReg);
     document.getElementById('registerForm').classList.toggle('hidden', !isReg);
 
-    if (defaultRole) {
-      document.getElementById('regRole').value = defaultRole;
-    }
+    selectAuthRole(defaultRole || 'farmer');
   }
 
   function renderAuthHeader() {
     const slot = document.getElementById('authSlot');
+    const isNe = state.lang === 'ne';
+
     if (!state.user) {
       slot.innerHTML =
-        '<button type="button" id="openSignInBtn" class="btn btn-emerald">' +
-        (state.lang === 'ne' ? 'साइन इन' : 'Sign In') +
-        '</button>';
-      document.getElementById('openSignInBtn').addEventListener('click', () => {
-        openAuthModal('login');
+        '<div class="auth-nav-btns">' +
+          '<button type="button" id="openSellerAuthBtn" class="btn btn-outline btn-sm">' +
+            '<svg class="nav-auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>' +
+              '<polyline points="9 22 9 12 15 12 15 22"></polyline>' +
+            '</svg>' +
+            '<span>' + (isNe ? 'विक्रेता लगइन' : 'Seller Login') + '</span>' +
+          '</button>' +
+          '<button type="button" id="openBuyerAuthBtn" class="btn btn-emerald btn-sm">' +
+            '<svg class="nav-auth-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>' +
+              '<path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>' +
+            '</svg>' +
+            '<span>' + (isNe ? 'खरिदकर्ता लगइन' : 'Buyer Login') + '</span>' +
+          '</button>' +
+        '</div>';
+
+      document.getElementById('openSellerAuthBtn').addEventListener('click', () => {
+        openAuthModal('login', 'farmer');
+      });
+      document.getElementById('openBuyerAuthBtn').addEventListener('click', () => {
+        openAuthModal('login', 'buyer');
       });
       return;
     }
 
-    const roleTag = state.user.role === 'farmer' ? 'Farmer' : 'Commercial Buyer';
+    const isSeller = state.user.role === 'farmer';
+    const roleLabel = isSeller ? (isNe ? 'विक्रेता' : 'Seller') : (isNe ? 'खरिदकर्ता' : 'Buyer');
+    const roleClass = isSeller ? 'role-badge-seller' : 'role-badge-buyer';
+
     slot.innerHTML =
       '<div class="account-badge">' +
-        '<div><strong>' + state.user.full_name + '</strong> · ' + roleTag + '</div>' +
+        '<span class="role-badge-pill ' + roleClass + '">' + roleLabel + '</span>' +
+        '<strong>' + state.user.full_name + '</strong>' +
         '<button type="button" id="signOutBtn" class="btn btn-sm btn-outline">' +
-          (state.lang === 'ne' ? 'लग आउट' : 'Log Out') +
+          (isNe ? 'लग आउट' : 'Log Out') +
         '</button>' +
       '</div>';
 
@@ -1114,8 +1152,22 @@
       document.getElementById('authModal').classList.add('hidden');
     });
 
-    document.getElementById('tabSignIn').addEventListener('click', () => openAuthModal('login'));
-    document.getElementById('tabRegister').addEventListener('click', () => openAuthModal('register'));
+    document.querySelectorAll('#authRoleCards .role-choice-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        selectAuthRole(card.getAttribute('data-auth-role'));
+      });
+    });
+
+    document.getElementById('regRole').addEventListener('change', (e) => {
+      selectAuthRole(e.target.value);
+    });
+
+    document.getElementById('tabSignIn').addEventListener('click', () => {
+      openAuthModal('login', document.getElementById('regRole').value);
+    });
+    document.getElementById('tabRegister').addEventListener('click', () => {
+      openAuthModal('register', document.getElementById('regRole').value);
+    });
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();

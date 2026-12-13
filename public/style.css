@@ -217,6 +217,18 @@ body {
   color: var(--on-accent);
 }
 
+.auth-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-auth-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
 .account-badge {
   display: inline-flex;
   align-items: center;
@@ -224,12 +236,38 @@ body {
   background: var(--bg-page);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 6px 12px;
+  padding: 5px 10px;
   font-size: 0.85rem;
 }
 
 .account-badge strong {
   color: var(--navy);
+}
+
+.role-badge-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.role-badge-seller {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+.role-badge-buyer {
+  background: rgba(15, 41, 66, 0.1);
+  color: var(--navy);
+}
+
+[data-theme='dark'] .role-badge-buyer {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
 }
 
 /* [GROUP 3: SHARED BUTTONS & STATUS PILLS]
@@ -990,6 +1028,70 @@ body {
   margin-bottom: 18px;
 }
 
+.role-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.role-choice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  padding: 12px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  background: var(--bg-page);
+  color: var(--navy);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.role-choice-card:hover {
+  border-color: var(--emerald);
+}
+
+.role-choice-card.active {
+  border-color: var(--emerald);
+  background: var(--emerald-soft);
+}
+
+.role-card-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--emerald);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.role-card-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.role-card-body strong {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.role-card-body span {
+  display: block;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--slate);
+  margin-top: 2px;
+}
+
 .modal-header h2 {
   margin: 0;
   font-size: 1.35rem;
@@ -1102,6 +1204,7 @@ body {
   .doctor-preview-row,
   .farmer-post-form,
   .form-row,
+  .role-cards-grid,
   .demo-buttons {
     grid-template-columns: 1fr;
   }
