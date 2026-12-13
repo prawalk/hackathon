@@ -143,11 +143,12 @@ canvas {
   flex-shrink: 0;
 }
 
-.brand-mark {
-  width: 14px;
-  height: 36px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, var(--navy) 0%, var(--emerald) 100%);
+.brand-logo {
+  height: 42px;
+  width: 42px;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
 }
 
 .brand-text {
@@ -1618,9 +1619,9 @@ canvas {
 
 /* Compact Smartphones (361px - 480px) */
 @media (max-width: 480px) {
-  .brand-mark {
-    width: 10px;
-    height: 28px;
+  .brand-logo {
+    width: 34px;
+    height: 34px;
   }
 
   .brand-title {
