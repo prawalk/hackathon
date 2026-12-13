@@ -58,8 +58,13 @@ hackathon/
 ---
 
 ## 4. What the Website Does?
-
-
+1. Creates Connection Between Buyer and Farmer to ensure fair pricing
+2. Farmers can add their production once they login  
+3. Buyer can get the inforamtion of crops and buy the crops if they want once they login
+4. AI crop doctor detects the disease of plants
+5. Tells the market prices to farmers though graph and calculations of a week
+6. Tells the weather forecast of 3 days so that farmers could plan accordingly
+7. Available in both english and Nepali
 
 ### Demo Accounts
 - **Verified Farmer:** `farmer@agripulse.gov.np` / `AgriPulse2026!`
@@ -99,8 +104,7 @@ hackathon/
 3. Google Search Engine: Collecting General data (Finding API's, collecting information about API's 
 
 ## 9. Team
-
-- Prawal Khatiwada
-- Bipin Paudel
-- Shaishab Dahal
-- Pusphak Hathi
+- Leader:- Bipin Paudel
+- Coder:- Prawal Khatiwada
+- Presenter:- Shaishab Dahal
+- Researcher:- Pusphak Hathi
