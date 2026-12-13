@@ -57,6 +57,13 @@ hackathon/
 
 ---
 
+## 5. Problems
+1. **Unfare pricing by brokers.
+   - Many farmers who dont know the real time market price of the crop get tricked by the brokers offering low prices and         are treated unfairly.
+   - Many famers are unable to detect the diseases in the crops which leads to rotten crops and more biowaste.
+   - Many farmers expect the market price to go high without analysing the market
+     
+
 ## 4. What the Website Does?
 1. Creates Connection Between Buyer and Farmer to ensure fair pricing
 2. Farmers can add their production once they login  
