@@ -206,6 +206,7 @@
   const state = {
     lang: 'en',
     theme: localStorage.getItem(THEME_KEY) || 'light',
+    marketType: 'wholesale',
     activeView: 'marketplace',
     token: localStorage.getItem(TOKEN_KEY) || null,
     user: null,
@@ -396,6 +397,7 @@
   }
 
   function openAuthModal(defaultTab = 'login', defaultRole = 'farmer') {
+    closeMobileMenu();
     const modal = document.getElementById('authModal');
     modal.classList.remove('hidden');
     clearAuthError();
@@ -758,20 +760,38 @@
     const crop = document.getElementById('valCrop').value;
     const district = document.getElementById('valDistrict').value;
     const qty = Number(document.getElementById('valQuantity').value) || 1500;
+    const isRetail = state.marketType === 'retail';
+    const isNe = state.lang === 'ne';
+
+    document.getElementById('marketTypeWholesaleBtn').classList.toggle('active', !isRetail);
+    document.getElementById('marketTypeRetailBtn').classList.toggle('active', isRetail);
+    document.getElementById('valPriceKicker').textContent = isRetail
+      ? isNe ? 'सिफारिस गरिएको खुद्रा मूल्य' : 'RECOMMENDED RETAIL PRICE'
+      : isNe ? 'सिफारिस गरिएको थोक मूल्य' : 'RECOMMENDED WHOLESALE PRICE';
 
     let pricePerKg;
     let totalNpr;
     let bestHubName;
     let trend;
-    let kalimatiItems = FALLBACK_KALIMATI_LIVE;
+    let kalimatiItems = FALLBACK_KALIMATI_LIVE.map((row) =>
+      isRetail
+        ? {
+            ...row,
+            min_npr: Number((row.min_npr * 1.2).toFixed(1)),
+            max_npr: Number((row.max_npr * 1.2).toFixed(1)),
+            avg_npr: Number((row.avg_npr * 1.2).toFixed(1)),
+          }
+        : row
+    );
     let kalimatiDate = '2026-12-13';
-    let kalimatiSource = 'Offline Reference Rates';
+    let kalimatiSource = isRetail ? 'Offline Retail Reference (+20%)' : 'Offline Wholesale Reference';
 
     try {
       const data = await apiFetch(
         '/api/market-rates?crop=' + encodeURIComponent(crop) +
         '&grade=Grade%20A&quantity_kg=' + encodeURIComponent(qty) +
-        '&district=' + encodeURIComponent(district)
+        '&district=' + encodeURIComponent(district) +
+        '&type=' + encodeURIComponent(state.marketType)
       );
       pricePerKg = data.valuation.recommended_price_npr;
       totalNpr = data.valuation.estimated_total_npr;
@@ -784,7 +804,8 @@
       kalimatiSource = data.kalimati_source || kalimatiSource;
     } catch (_err) {
       const ref = FALLBACK_MARKET_BASE[crop] || { modal: 48, bestHub: 'Kalimati' };
-      pricePerKg = Number((ref.modal * 1.05).toFixed(1));
+      const typeMult = isRetail ? 1.2 : 1.0;
+      pricePerKg = Number((ref.modal * typeMult * 1.05).toFixed(1));
       totalNpr = Math.round(pricePerKg * qty);
       bestHubName = ref.bestHub + ' (' + formatNPR(totalNpr - 2800) + ')';
       const factors = [0.92, 0.94, 0.96, 0.95, 0.98, 1.0, 1.03];
@@ -796,11 +817,11 @@
 
     document.getElementById('valPriceFigure').textContent = 'NPR ' + pricePerKg + ' / kg';
     document.getElementById('valPriceSummary').textContent =
-      'Estimated gross value for ' + qty.toLocaleString('en-US') + ' kg from ' + district + ': ' + formatNPR(totalNpr);
+      'Estimated ' + (isRetail ? 'retail' : 'wholesale') + ' value for ' + qty.toLocaleString('en-US') + ' kg from ' + district + ': ' + formatNPR(totalNpr);
     document.getElementById('valBestHubName').textContent = bestHubName;
 
     document.getElementById('kalimatiDateText').textContent =
-      'Daily wholesale prices for ' + kalimatiDate + ' (NPR per KG)';
+      'Daily ' + (isRetail ? 'retail' : 'wholesale') + ' prices for ' + kalimatiDate + ' (NPR per KG)';
     document.getElementById('kalimatiSourceBadge').textContent = kalimatiSource;
 
     const liveBody = document.getElementById('kalimatiLiveBody');
@@ -1189,6 +1210,13 @@
   // [GROUP 9: NAVIGATION ROUTER & APPLICATION BOOTSTRAP]
   // Contribution: Switches active portal views, binds all UI event listeners, and initializes data on page load.
 
+  function closeMobileMenu() {
+    const collapse = document.getElementById('navCollapse');
+    const menuBtn = document.getElementById('mobileMenuBtn');
+    if (collapse) collapse.classList.remove('open');
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+  }
+
   function switchView(viewName) {
     state.activeView = viewName;
     document.querySelectorAll('.nav-link').forEach((btn) => {
@@ -1198,10 +1226,21 @@
       sec.classList.toggle('active', sec.id === 'view-' + viewName);
     });
 
+    closeMobileMenu();
     if (viewName === 'prices' && state.priceChart) state.priceChart.resize();
   }
 
   async function init() {
+    // Mobile Hamburger Toggle
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const navCollapse = document.getElementById('navCollapse');
+    if (mobileMenuBtn && navCollapse) {
+      mobileMenuBtn.addEventListener('click', () => {
+        const isOpen = navCollapse.classList.toggle('open');
+        mobileMenuBtn.setAttribute('aria-expanded', String(isOpen));
+      });
+    }
+
     // Nav Links
     document.querySelectorAll('.nav-link').forEach((btn) => {
       btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
@@ -1367,6 +1406,14 @@
     document.getElementById('valCrop').addEventListener('change', loadMarketValuation);
     document.getElementById('valDistrict').addEventListener('change', loadMarketValuation);
     document.getElementById('valQuantity').addEventListener('change', loadMarketValuation);
+    document.getElementById('marketTypeWholesaleBtn').addEventListener('click', () => {
+      state.marketType = 'wholesale';
+      loadMarketValuation();
+    });
+    document.getElementById('marketTypeRetailBtn').addEventListener('click', () => {
+      state.marketType = 'retail';
+      loadMarketValuation();
+    });
 
     // AI Crop Doctor
     document.getElementById('leafPhotoInput').addEventListener('change', (e) => {

@@ -31,7 +31,23 @@
         </div>
       </a>
 
-      <nav class="nav-links" aria-label="Primary Navigation">
+      <button
+        type="button"
+        id="mobileMenuBtn"
+        class="mobile-menu-btn"
+        aria-expanded="false"
+        aria-controls="navCollapse"
+        aria-label="Toggle Navigation Menu"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+
+      <div id="navCollapse" class="nav-collapse">
+        <nav class="nav-links" aria-label="Primary Navigation">
         <button type="button" class="nav-link active" data-view="marketplace" data-en="Marketplace" data-ne="बजार विनिमय">
           Marketplace
         </button>
@@ -79,6 +95,7 @@
             </button>
           </div>
         </div>
+      </div>
       </div>
     </div>
   </header>
@@ -213,7 +230,7 @@
           <div class="card">
             <div class="price-highlight">
               <div>
-                <span class="price-kicker" data-en="RECOMMENDED WHOLESALE PRICE" data-ne="सिफारिस गरिएको थोक मूल्य">
+                <span class="price-kicker" id="valPriceKicker" data-en="RECOMMENDED WHOLESALE PRICE" data-ne="सिफारिस गरिएको थोक मूल्य">
                   RECOMMENDED WHOLESALE PRICE
                 </span>
                 <div class="price-figure" id="valPriceFigure">NPR 0.0 / kg</div>
@@ -240,9 +257,15 @@
               </h2>
               <p class="muted-text" id="kalimatiDateText">Fetching official daily rates...</p>
             </div>
-            <span id="kalimatiSourceBadge" class="status-pill pill-green">Live Feed</span>
+            <div class="bulletin-controls">
+              <div class="market-type-switch" role="group" aria-label="Market Price Type">
+                <button type="button" id="marketTypeWholesaleBtn" class="lang-btn active" data-en="Wholesale" data-ne="थोक">Wholesale</button>
+                <button type="button" id="marketTypeRetailBtn" class="lang-btn" data-en="Retail" data-ne="खुद्रा">Retail</button>
+              </div>
+              <span id="kalimatiSourceBadge" class="status-pill pill-green">Live Feed</span>
+            </div>
           </div>
-          <div class="bulletin-table-wrap">
+          <div class="table-responsive">
             <table class="bulletin-table">
               <thead>
                 <tr>

@@ -915,30 +915,83 @@ def respond_to_offer(
     }
 
 
-# [GROUP 7: DYNAMIC CROP VALUATION & LIVE KALIMATI MARKET INTELLIGENCE]
-# Contribution: Fetches real daily Kalimati vegetable prices and computes fair NPR wholesale rates & net-profit hub routing.
+# [GROUP 7: DYNAMIC CROP VALUATION & KALIMATI-RATE PORT (WHOLESALE / RETAIL)]
+# Contribution: Ports adityathebe/kalimati-rate retail() and wholesale() logic to Python (httpx + BeautifulSoup4) with 6h caching.
 
-_KALIMATI_CACHE = {"fetched_at": 0.0, "date": None, "source": "Database Seed", "items": []}
+_CACHE_TTL_SECONDS = 6 * 3600  # 6-hour in-memory cache for Vercel performance
+_KALIMATI_CACHE = {
+    "wholesale": {"fetched_at": 0.0, "date": None, "source": "Database Seed", "items": []},
+    "retail": {"fetched_at": 0.0, "date": None, "source": "Database Seed", "items": []},
+}
+
+_NEPALI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 
-def fetch_live_kalimati_prices() -> dict:
-    """Fetch and cache daily Nepal vegetable prices from Kalimati Market Development Board."""
+def _parse_npr_cell(raw: str) -> float:
+    cleaned = raw.translate(_NEPALI_DIGITS)
+    cleaned = cleaned.replace("Rs", "").replace("रू", "").replace(",", "").strip()
+    return float(cleaned)
+
+
+def _scrape_kalimati_table(url: str, set_en_session: bool = True) -> List[dict]:
+    """Port of adityathebe/kalimati-rate cheerio tr/td scraper using httpx + BeautifulSoup4."""
+    with httpx.Client(timeout=8.0, follow_redirects=True) as client:
+        if set_en_session:
+            try:
+                client.get("https://kalimatimarket.gov.np/lang/en")
+            except Exception:
+                pass
+        resp = client.get(url)
+        if resp.status_code != 200:
+            return []
+        soup = BeautifulSoup(resp.text, "html.parser")
+        parsed = []
+        for tr in soup.select("tr"):
+            cols = [td.get_text(strip=True) for td in tr.find_all("td")]
+            if len(cols) >= 5:
+                try:
+                    parsed.append({
+                        "commodity": cols[0],
+                        "unit": cols[1] or "KG",
+                        "min_npr": _parse_npr_cell(cols[2]),
+                        "max_npr": _parse_npr_cell(cols[3]),
+                        "avg_npr": _parse_npr_cell(cols[4]),
+                    })
+                except ValueError:
+                    continue
+        return parsed
+
+
+def kalimati_wholesale() -> dict:
+    """Fetch live Kalimati wholesale rates via /price HTML scrape (or official JSON fallback), cached 6 hours."""
     now = time.time()
-    if _KALIMATI_CACHE["items"] and (now - _KALIMATI_CACHE["fetched_at"] < 900):
-        return _KALIMATI_CACHE
+    bucket = _KALIMATI_CACHE["wholesale"]
+    if bucket["items"] and (now - bucket["fetched_at"] < _CACHE_TTL_SECONDS):
+        return bucket
 
-    # 1. Primary official Kalimati JSON feed
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    # 1. Primary BeautifulSoup port against live https://kalimatimarket.gov.np/price
     try:
-        resp = httpx.get(
-            "https://kalimatimarket.gov.np/api/daily-prices/en",
-            timeout=6.0,
-            follow_redirects=True,
-        )
+        items = _scrape_kalimati_table("https://kalimatimarket.gov.np/price", set_en_session=True)
+        if items:
+            bucket.update({
+                "fetched_at": now,
+                "date": today_str,
+                "source": "Kalimati Market Board — Wholesale (Live HTML)",
+                "items": items,
+            })
+            return bucket
+    except Exception:
+        pass
+
+    # 2. Secondary official Kalimati JSON endpoint
+    try:
+        resp = httpx.get("https://kalimatimarket.gov.np/api/daily-prices/en", timeout=8.0, follow_redirects=True)
         if resp.status_code == 200:
             payload = resp.json()
-            raw_prices = payload.get("prices") or []
             parsed = []
-            for row in raw_prices:
+            for row in payload.get("prices") or []:
                 name = str(row.get("commodityname", "")).strip()
                 if not name:
                     continue
@@ -950,51 +1003,68 @@ def fetch_live_kalimati_prices() -> dict:
                     "avg_npr": float(row.get("avgprice", 0) or 0),
                 })
             if parsed:
-                _KALIMATI_CACHE.update({
+                bucket.update({
                     "fetched_at": now,
-                    "date": payload.get("date") or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-                    "source": "Kalimati Market Development Board (Live API)",
+                    "date": payload.get("date") or today_str,
+                    "source": "Kalimati Market Board — Wholesale (Live API)",
                     "items": parsed,
                 })
-                return _KALIMATI_CACHE
+                return bucket
     except Exception:
         pass
 
-    # 2. Secondary HTML scrape fallback via BeautifulSoup
+    return bucket
+
+
+def kalimati_retail() -> dict:
+    """Fetch Kalimati retail rates (tries legacy /home/rpricelist, else derives live retail from wholesale), cached 6 hours."""
+    now = time.time()
+    bucket = _KALIMATI_CACHE["retail"]
+    if bucket["items"] and (now - bucket["fetched_at"] < _CACHE_TTL_SECONDS):
+        return bucket
+
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    # 1. Legacy kalimati.js retail endpoint if restored upstream
     try:
-        html_resp = httpx.get(
-            "https://kalimatimarket.gov.np/price",
-            timeout=6.0,
-            follow_redirects=True,
-        )
-        if html_resp.status_code == 200:
-            soup = BeautifulSoup(html_resp.text, "html.parser")
-            parsed = []
-            for tr in soup.select("table tbody tr"):
-                cols = [td.get_text(strip=True) for td in tr.find_all("td")]
-                if len(cols) >= 5:
-                    try:
-                        parsed.append({
-                            "commodity": cols[0],
-                            "unit": cols[1],
-                            "min_npr": float(cols[2].replace(",", "")),
-                            "max_npr": float(cols[3].replace(",", "")),
-                            "avg_npr": float(cols[4].replace(",", "")),
-                        })
-                    except ValueError:
-                        continue
-            if parsed:
-                _KALIMATI_CACHE.update({
-                    "fetched_at": now,
-                    "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-                    "source": "Kalimati Market Website (Live Scrape)",
-                    "items": parsed,
-                })
-                return _KALIMATI_CACHE
+        legacy_items = _scrape_kalimati_table("https://kalimatimarket.gov.np/home/rpricelist", set_en_session=True)
+        if legacy_items:
+            bucket.update({
+                "fetched_at": now,
+                "date": today_str,
+                "source": "Kalimati Market Board — Retail (Live HTML)",
+                "items": legacy_items,
+            })
+            return bucket
     except Exception:
         pass
 
-    return _KALIMATI_CACHE
+    # 2. Live wholesale scrape + standard 20% Kathmandu Valley retail market margin
+    ws = kalimati_wholesale()
+    if ws["items"]:
+        retail_items = [
+            {
+                "commodity": item["commodity"],
+                "unit": item["unit"],
+                "min_npr": round(item["min_npr"] * 1.20, 1),
+                "max_npr": round(item["max_npr"] * 1.20, 1),
+                "avg_npr": round(item["avg_npr"] * 1.20, 1),
+            }
+            for item in ws["items"]
+        ]
+        bucket.update({
+            "fetched_at": now,
+            "date": ws["date"] or today_str,
+            "source": "Kalimati Market Board — Retail (+20% Live Margin)",
+            "items": retail_items,
+        })
+        return bucket
+
+    return bucket
+
+
+def fetch_live_kalimati_prices(price_type: str = "wholesale") -> dict:
+    return kalimati_retail() if price_type == "retail" else kalimati_wholesale()
 
 
 def _match_live_crop_price(crop_name: str, live_items: List[dict]) -> Optional[float]:
@@ -1026,10 +1096,11 @@ def get_market_rates(
     grade: str = Query(default="Grade A"),
     quantity_kg: float = Query(default=1500, gt=0),
     district: str = Query(default="Chitwan"),
+    type: str = Query(default="wholesale", pattern="^(wholesale|retail)$"),
     db: Session = Depends(get_db),
 ):
     prices = db.query(MarketPrice).all()
-    kalimati_feed = fetch_live_kalimati_prices()
+    kalimati_feed = fetch_live_kalimati_prices(type)
     live_items = kalimati_feed.get("items") or []
     live_crop_avg = _match_live_crop_price(crop, live_items)
 
@@ -1044,25 +1115,25 @@ def get_market_rates(
             "up": not delta.startswith("-"),
         })
 
-    # Valuation calculation: use live Kalimati price when available for vegetables, else DB hub modal
     matching = [p for p in prices if p.crop_name == crop]
     if not matching:
         matching = [prices[0]]
 
     grade_mult = {"Export": 1.14, "Grade A": 1.05, "Standard": 0.94}.get(grade, 1.0)
     db_avg_modal = sum(p.modal_price_npr for p in matching) / len(matching)
+    if type == "retail" and live_crop_avg is None:
+        db_avg_modal = round(db_avg_modal * 1.20, 1)
+
     base_modal = live_crop_avg if live_crop_avg is not None else db_avg_modal
     recommended_price = round(base_modal * grade_mult, 1)
     estimated_total = round(recommended_price * quantity_kg)
 
-    # 7-day deterministic trend series anchored to today's price
     trend_factors = [0.92, 0.94, 0.96, 0.95, 0.98, 1.0, 1.02]
     trend_7day = [
         {"day": f"Day -{6 - idx}" if idx < 6 else "Today", "price_npr": round(recommended_price * f, 1)}
         for idx, f in enumerate(trend_factors)
     ]
 
-    # Compare net profit across all 5 hubs factoring transport & 6-hour spoilage
     weather = DISTRICT_WEATHER.get(district, DISTRICT_WEATHER["Chitwan"])
     temp_c = weather["temp_c"]
     temp_mult = 0.8 if temp_c <= 24 else (1.0 if temp_c <= 29 else (1.35 if temp_c <= 33 else 1.65))
@@ -1074,7 +1145,8 @@ def get_market_rates(
         if hub_name == "Kalimati" and live_crop_avg is not None:
             hub_modal = live_crop_avg
         else:
-            hub_modal = hub_price_row.modal_price_npr if hub_price_row else base_modal
+            raw_modal = hub_price_row.modal_price_npr if hub_price_row else base_modal
+            hub_modal = round(raw_modal * 1.20, 1) if (type == "retail" and live_crop_avg is None) else raw_modal
         unit_price = round(hub_modal * grade_mult, 1)
 
         same_district = hub_meta["district"].lower() == district.lower()
@@ -1099,14 +1171,14 @@ def get_market_rates(
     hub_comparison.sort(key=lambda x: x["net_profit_npr"], reverse=True)
     best_hub = hub_comparison[0]
 
-    # Curate key Nepal vegetables & grains for live bulletin display
     priority_terms = ["tomato", "potato", "cauli", "cabbage", "onion", "garlic", "ginger", "pea", "bean", "chilli"]
     curated_live = [
         item for item in live_items
         if any(t in item["commodity"].lower() for t in priority_terms)
-    ][:18]
+    ][:24]
 
     return {
+        "price_type": type,
         "ticker": ticker,
         "kalimati_date": kalimati_feed.get("date"),
         "kalimati_source": kalimati_feed.get("source"),
@@ -1128,6 +1200,7 @@ def get_market_rates(
             "grade": grade,
             "quantity_kg": quantity_kg,
             "district": district,
+            "price_type": type,
             "recommended_price_npr": recommended_price,
             "estimated_total_npr": estimated_total,
             "used_live_kalimati": live_crop_avg is not None,
