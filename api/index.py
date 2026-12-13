@@ -5,6 +5,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
+from urllib.parse import parse_qsl, urlencode
 
 import httpx
 from bs4 import BeautifulSoup
@@ -537,8 +538,82 @@ app = FastAPI(
     version="2.0.0",
     redirect_slashes=False,
 )
+
+
+class VercelPathFixMiddleware:
+    """Restores original /api/... request paths when serverless rewrites forward to /api/index.py."""
+
+    _ENTRYPOINT_PATHS = {"/api/index.py", "/api/index", "/index.py", "/index"}
+    _ENTRYPOINT_PREFIXES = ("/api/index.py/", "/index.py/", "/api/index/", "/index/")
+
+    def __init__(self, asgi_app):
+        self.asgi_app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http":
+            path = scope.get("path") or "/"
+            raw_qs = scope.get("query_string") or b""
+            pairs = parse_qsl(raw_qs.decode("latin-1"), keep_blank_values=True)
+
+            vercel_path = None
+            filtered_pairs = []
+            for k, v in pairs:
+                if k == "__path" and vercel_path is None:
+                    vercel_path = v
+                else:
+                    filtered_pairs.append((k, v))
+
+            if vercel_path is not None:
+                scope["query_string"] = urlencode(filtered_pairs).encode("latin-1")
+
+            for prefix in self._ENTRYPOINT_PREFIXES:
+                if path.startswith(prefix):
+                    rest = path[len(prefix):].lstrip("/")
+                    path = f"/api/{rest}" if rest else "/api/health"
+                    break
+
+            if path.rstrip("/") in self._ENTRYPOINT_PATHS or path in self._ENTRYPOINT_PATHS:
+                resolved = vercel_path
+                if not resolved:
+                    headers = {
+                        k.decode("latin-1").lower(): v.decode("latin-1")
+                        for k, v in (scope.get("headers") or [])
+                    }
+                    for hdr in (
+                        "x-vercel-original-url",
+                        "x-original-url",
+                        "x-forwarded-uri",
+                        "x-rewrite-url",
+                        "x-matched-path",
+                    ):
+                        candidate = headers.get(hdr, "").split("?", 1)[0].strip()
+                        if (
+                            candidate
+                            and "[" not in candidate
+                            and candidate.rstrip("/") not in self._ENTRYPOINT_PATHS
+                        ):
+                            resolved = candidate
+                            break
+
+                if resolved:
+                    if not resolved.startswith("/"):
+                        resolved = "/" + resolved
+                    if not resolved.startswith("/api/") and resolved != "/api":
+                        resolved = "/api" + resolved
+                    path = resolved
+
+            if len(path) > 1 and path.endswith("/"):
+                path = path.rstrip("/")
+
+            scope["path"] = path
+            scope["raw_path"] = path.encode("utf-8")
+
+        await self.asgi_app(scope, receive, send)
+
+
 api_router = APIRouter()
 
+app.add_middleware(VercelPathFixMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -1478,8 +1553,7 @@ def get_ai_history(
 # Contribution: Mounts API routes under /api (plus root fallback on Vercel) and serves public/ locally.
 
 app.include_router(api_router, prefix="/api")
-if os.getenv("VERCEL"):
-    app.include_router(api_router, include_in_schema=False)
+app.include_router(api_router, include_in_schema=False)
 
 _public_dir = Path(__file__).resolve().parent.parent / "public"
 if not os.getenv("VERCEL") and _public_dir.exists():
