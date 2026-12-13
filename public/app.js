@@ -3,6 +3,7 @@
 
   const TOKEN_KEY = 'agripulse_jwt_token';
   const USER_KEY = 'agripulse_user_profile';
+  const THEME_KEY = 'agripulse_theme';
 
   const CROP_PHOTOS = {
     'Paddy (Rice)':
@@ -187,6 +188,7 @@
 
   const state = {
     lang: 'en',
+    theme: localStorage.getItem(THEME_KEY) || 'light',
     activeView: 'marketplace',
     token: localStorage.getItem(TOKEN_KEY) || null,
     user: JSON.parse(localStorage.getItem(USER_KEY) || 'null'),
@@ -240,7 +242,38 @@
     return 'NPR ' + Math.round(Number(n) || 0).toLocaleString('en-US');
   }
 
-  // ==================== LANGUAGE SWITCH ====================
+  // ==================== THEME & LANGUAGE SWITCH ====================
+
+  function applyTheme() {
+    const isDark = state.theme === 'dark';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    localStorage.setItem(THEME_KEY, state.theme);
+
+    const sunIcon = document.getElementById('themeIconSun');
+    const moonIcon = document.getElementById('themeIconMoon');
+    const label = document.getElementById('themeToggleText');
+
+    if (sunIcon && moonIcon && label) {
+      sunIcon.classList.toggle('hidden', !isDark);
+      moonIcon.classList.toggle('hidden', isDark);
+      if (state.lang === 'ne') {
+        label.textContent = isDark ? 'उज्यालो' : 'अँध्यारो';
+      } else {
+        label.textContent = isDark ? 'Light' : 'Dark';
+      }
+    }
+
+    if (state.priceChart) {
+      const tickColor = isDark ? '#94a3b8' : '#475569';
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 41, 66, 0.08)';
+      state.priceChart.options.scales.x.ticks.color = tickColor;
+      state.priceChart.options.scales.y.ticks.color = tickColor;
+      state.priceChart.options.scales.x.grid.color = gridColor;
+      state.priceChart.options.scales.y.grid.color = gridColor;
+      state.priceChart.options.plugins.legend.labels.color = isDark ? '#f1f5f9' : '#0f2942';
+      state.priceChart.update();
+    }
+  }
 
   function applyLanguage() {
     const isNe = state.lang === 'ne';
@@ -251,6 +284,7 @@
       el.textContent = el.getAttribute(isNe ? 'data-ne' : 'data-en');
     });
 
+    applyTheme();
     renderAuthHeader();
     renderRoleActionPanel();
     renderHarvestCards();
@@ -636,6 +670,9 @@
     const ctx = document.getElementById('priceTrendChart').getContext('2d');
     const labels = trend.map((d) => d.day);
     const values = trend.map((d) => d.price_npr);
+    const isDark = state.theme === 'dark';
+    const tickColor = isDark ? '#94a3b8' : '#475569';
+    const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 41, 66, 0.08)';
 
     if (state.priceChart) {
       state.priceChart.data.labels = labels;
@@ -652,8 +689,8 @@
           {
             label: 'Wholesale Price Trend (NPR / kg)',
             data: values,
-            borderColor: '#047857',
-            backgroundColor: 'rgba(4, 120, 87, 0.08)',
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
             borderWidth: 2.5,
             tension: 0.25,
             fill: true,
@@ -663,8 +700,16 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: true } },
-        scales: { y: { beginAtZero: false } },
+        plugins: {
+          legend: {
+            display: true,
+            labels: { color: isDark ? '#f1f5f9' : '#0f2942' },
+          },
+        },
+        scales: {
+          x: { ticks: { color: tickColor }, grid: { color: gridColor } },
+          y: { beginAtZero: false, ticks: { color: tickColor }, grid: { color: gridColor } },
+        },
       },
     });
   }
@@ -957,6 +1002,13 @@
     document.getElementById('brandHomeLink').addEventListener('click', (e) => {
       e.preventDefault();
       switchView('marketplace');
+    });
+
+    // Theme toggle
+    applyTheme();
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
     });
 
     // Language toggle
