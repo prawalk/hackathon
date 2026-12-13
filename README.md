@@ -57,13 +57,9 @@ hackathon/
 
 ---
 
-## 4. Run Locally
+## 4. What the Website Does?
 
-```bash
-pip install -r requirements.txt
-python -m uvicorn api.index:app --reload --port 8000
-```
-Open `http://127.0.0.1:8000`.
+
 
 ### Demo Accounts
 - **Verified Farmer:** `farmer@agripulse.gov.np` / `AgriPulse2026!`
@@ -79,7 +75,30 @@ Open `http://127.0.0.1:8000`.
 
 ---
 
-## 6. Team
+## 6. API Used
+1. adityathebe/kalimati-rate -- Used for verfying Kalimati Bazar prices.
+2. kindwise-api-client -- Used for detecting the diseases in Plants.
+3. fastapi -- Used for Fast production and backend service.
+4. Httpx -- Used for making Api Request.
+5. Open-Metro Weather Forecast API -- Used to Track real time and 3-Day weather forecast data.
+
+## 7. Packages Used
+1. uvicorn: The ASGI web server that actually runs the FastAPI application.
+2. sqlalchemy: An Object-Relational Mapper (ORM) used to interact with your database using Python objects instead of raw SQL.
+3. pydantic: A data validation library used by FastAPI to define the expected structure (schemas) of API requests and responses.
+4. psycopg2-binary & psycopg[binary]: PostgreSQL database adapters that allow Python/SQLAlchemy to communicate with a PostgreSQL database (note: you generally only need one of these, as psycopg is the newer v3 version of psycopg2).
+5. passlib[bcrypt]: A security library used for hashing and verifying user passwords.
+6. python-jose: A library for creating and verifying JSON Web Tokens (JWT) for user authentication.
+7. python-multipart: Allows FastAPI to handle form data and file uploads.
+8. python-dotenv: Loads environment variables (like API keys and database passwords) from a .env file.
+9. beautifulsoup4: A web scraping library used to parse HTML and XML documents.
+
+## 8. AI Used
+1. Gemini: Research, price analysis, API inspection
+2. Antigravity (Hydrogen): Coding, integrating API
+3. Google Search Engine: Collecting General data (Finding API's, collecting information about API's 
+
+## 9. Team
 
 - Prawal Khatiwada
 - Bipin Paudel
