@@ -8,7 +8,7 @@ from typing import Dict, List, Optional
 import httpx
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from jose import JWTError, jwt
@@ -525,7 +525,9 @@ app = FastAPI(
     title="AgriPulse National Exchange API",
     description="Official commercial Agri-Trade, Crop Valuation & AI Diagnostic API.",
     version="2.0.0",
+    redirect_slashes=False,
 )
+api_router = APIRouter()
 
 app.add_middleware(
     CORSMiddleware,
@@ -629,7 +631,7 @@ class AIDiagnoseRequest(BaseModel):
 # [GROUP 5: AUTHENTICATION ENDPOINTS]
 # Contribution: Exposes user registration, credential sign-in, and JWT current-user validation endpoints.
 
-@app.post("/api/auth/register")
+@api_router.post("/auth/register")
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     email_clean = payload.email.strip().lower()
     existing = db.query(User).filter(User.email == email_clean).first()
@@ -662,7 +664,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     }
 
 
-@app.post("/api/auth/login")
+@api_router.post("/auth/login")
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     email_clean = payload.email.strip().lower()
     user = db.query(User).filter(User.email == email_clean).first()
@@ -678,7 +680,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     }
 
 
-@app.get("/api/auth/me")
+@api_router.get("/auth/me")
 def get_me(user: User = Depends(get_required_user)):
     return {"user": serialize_user(user)}
 
@@ -686,7 +688,7 @@ def get_me(user: User = Depends(get_required_user)):
 # [GROUP 6: B2B MARKETPLACE & TRADE CONTRACT ENGINE]
 # Contribution: Powers verified harvest lot publishing, filtering, buyer purchase bids, and farmer offer settlements.
 
-@app.get("/api/listings")
+@api_router.get("/listings")
 def get_listings(
     crop: Optional[str] = Query(default=None),
     district: Optional[str] = Query(default=None),
@@ -748,7 +750,7 @@ def get_listings(
     return {"listings": result}
 
 
-@app.post("/api/listings")
+@api_router.post("/listings")
 def create_listing(
     payload: CreateListingRequest,
     user: User = Depends(get_required_user),
@@ -775,7 +777,7 @@ def create_listing(
     return {"id": listing.id, "message": "Harvest lot published to National Exchange.", "status": listing.status}
 
 
-@app.get("/api/offers")
+@api_router.get("/offers")
 def get_offers(
     user: User = Depends(get_required_user),
     db: Session = Depends(get_db),
@@ -823,7 +825,7 @@ def get_offers(
     }
 
 
-@app.post("/api/offers")
+@api_router.post("/offers")
 def create_offer(
     payload: CreateOfferRequest,
     user: User = Depends(get_required_user),
@@ -861,7 +863,7 @@ def create_offer(
     }
 
 
-@app.patch("/api/offers/{offer_id}")
+@api_router.patch("/offers/{offer_id}")
 def respond_to_offer(
     offer_id: int,
     payload: UpdateOfferRequest,
@@ -1008,7 +1010,7 @@ def _match_live_crop_price(crop_name: str, live_items: List[dict]) -> Optional[f
     return round(sum(matches) / len(matches), 1)
 
 
-@app.get("/api/market-rates")
+@api_router.get("/market-rates")
 def get_market_rates(
     crop: str = Query(default="Tomato"),
     grade: str = Query(default="Grade A"),
@@ -1130,7 +1132,7 @@ def get_market_rates(
 # [GROUP 8: POST-HARVEST LOGISTICS & MILL QUEUE COORDINATOR]
 # Contribution: Delivers 3-dry-day district forecasts, spoilage curves, and cooperative mill slot reservations.
 
-@app.get("/api/logistics")
+@api_router.get("/logistics")
 def get_logistics(district: str = Query(default="Chitwan")):
     weather = DISTRICT_WEATHER.get(district, DISTRICT_WEATHER["Chitwan"])
     spoilage_curve = []
@@ -1157,7 +1159,7 @@ def get_logistics(district: str = Query(default="Chitwan")):
     }
 
 
-@app.post("/api/logistics/book")
+@api_router.post("/logistics/book")
 def book_logistics_slot(payload: MillBookRequest):
     slot = next((s for s in MILL_SLOTS_STATE if s["id"] == payload.slot_id), None)
     if not slot:
@@ -1206,7 +1208,7 @@ def _format_kindwise_treatment(treatment_obj) -> str:
     return "\n".join(f"{idx}. {step}" for idx, step in enumerate(steps[:6], start=1))
 
 
-@app.post("/api/ai/diagnose")
+@api_router.post("/ai/diagnose")
 async def diagnose_crop(
     request: Request,
     user: Optional[User] = Depends(get_optional_user),
@@ -1351,7 +1353,7 @@ async def diagnose_crop(
     }
 
 
-@app.get("/api/ai/history")
+@api_router.get("/ai/history")
 def get_ai_history(
     user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -1384,9 +1386,13 @@ def get_ai_history(
     }
 
 
-# [GROUP 10: LOCAL STATIC ASSET HOSTING]
-# Contribution: Serves the public HTML/CSS/JS portal directly when running Uvicorn locally.
+# [GROUP 10: ROUTER MOUNTING & LOCAL STATIC ASSET HOSTING]
+# Contribution: Mounts API routes under /api (plus root fallback on Vercel) and serves public/ locally.
+
+app.include_router(api_router, prefix="/api")
+if os.getenv("VERCEL"):
+    app.include_router(api_router, include_in_schema=False)
 
 _public_dir = Path(__file__).resolve().parent.parent / "public"
-if _public_dir.exists():
+if not os.getenv("VERCEL") and _public_dir.exists():
     app.mount("/", StaticFiles(directory=str(_public_dir), html=True), name="public")
