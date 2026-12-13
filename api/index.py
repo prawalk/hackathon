@@ -1,5 +1,6 @@
 import base64
 import os
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -55,7 +56,11 @@ if DATABASE_URL:
     )
 else:
     # Local fallback only when running without DATABASE_URL
-    sqlite_path = "/tmp/agripulse.db" if os.getenv("VERCEL") else "./agripulse.db"
+    sqlite_path = (
+        str(Path(tempfile.gettempdir()) / "agripulse.db")
+        if os.getenv("VERCEL")
+        else "./agripulse.db"
+    )
     engine = create_engine(
         f"sqlite:///{sqlite_path}",
         connect_args={"check_same_thread": False},
