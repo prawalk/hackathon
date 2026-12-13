@@ -22,7 +22,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session, declarative_base, relationship, sessionmaker
 
-# ==================== CONFIGURATION & DATABASE ====================
+# [GROUP 1: DATABASE ENGINE & ORM MODELS]
+# Contribution: Persists users, crop listings, trade bids, wholesale rates, and AI diagnosis logs in PostgreSQL or SQLite.
 
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "agripulse-national-exchange-secret-2026")
 ALGORITHM = "HS256"
@@ -45,8 +46,6 @@ Base = declarative_base()
 
 pwd_context = CryptContext(schemes=["pbkdf2_sha256", "bcrypt"], deprecated="auto")
 
-
-# ==================== SQLALCHEMY MODELS ====================
 
 class User(Base):
     __tablename__ = "users"
@@ -131,7 +130,8 @@ class AIDiagnosis(Base):
     farmer = relationship("User", back_populates="diagnoses")
 
 
-# ==================== REFERENCE INTELLIGENCE TABLES ====================
+# [GROUP 2: AGRICULTURAL REFERENCE DATA & DATABASE SEEDING]
+# Contribution: Supplies Nepali district weather, hub spoilage data, mill slots, and initial demo accounts/listings on first boot.
 
 HUB_LOGISTICS = {
     "Kalimati": {"district": "Kathmandu", "distance_factor": 1.25, "cold_chain": True},
@@ -251,7 +251,8 @@ TICKER_DELTAS = {
 }
 
 
-# ==================== DATABASE SEEDING & HELPERS ====================
+# [GROUP 2B: DATABASE SESSION & INITIAL SEEDER]
+# Contribution: Opens per-request SQLAlchemy sessions and populates realistic Nepali cooperative & market seed data on first run.
 
 _SEED_DONE = False
 
@@ -497,7 +498,8 @@ def seed_database(db: Session):
     db.commit()
 
 
-# ==================== FASTAPI APP & AUTH HELPERS ====================
+# [GROUP 3: FASTAPI APP, SECURITY & JWT AUTHENTICATION]
+# Contribution: Handles password hashing, JWT tokens, user registration, login, and 1-click demo portal access.
 
 app = FastAPI(
     title="AgriPulse National Exchange API",
@@ -547,7 +549,8 @@ def get_required_user(user: Optional[User] = Depends(get_optional_user)) -> User
     return user
 
 
-# ==================== REQUEST SCHEMAS ====================
+# [GROUP 4: API PAYLOAD VALIDATION SCHEMAS]
+# Contribution: Validates incoming JSON payloads for auth, crop listings, trade bids, mill bookings, and AI scans.
 
 class RegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2)
@@ -607,7 +610,8 @@ class AIDiagnoseRequest(BaseModel):
     mobilenet_top_classes: List[str] = Field(default_factory=list)
 
 
-# ==================== AUTH ENDPOINTS ====================
+# [GROUP 5: AUTHENTICATION ENDPOINTS]
+# Contribution: Exposes register, sign-in, 1-click demo access, and current-user profile endpoints.
 
 @app.post("/api/auth/register")
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
@@ -662,7 +666,8 @@ def get_me(user: User = Depends(get_required_user)):
     return {"user": serialize_user(user)}
 
 
-# ==================== MARKETPLACE & TRADING ENDPOINTS ====================
+# [GROUP 6: B2B MARKETPLACE & TRADE CONTRACT ENGINE]
+# Contribution: Powers verified harvest lot publishing, filtering, buyer purchase bids, and farmer offer settlements.
 
 @app.get("/api/listings")
 def get_listings(
@@ -881,7 +886,8 @@ def respond_to_offer(
     }
 
 
-# ==================== MARKET RATES & VALUATION ENGINE ====================
+# [GROUP 7: DYNAMIC CROP VALUATION & MARKET INTELLIGENCE]
+# Contribution: Computes fair NPR wholesale rates, 7-day price trends, and best net-profit selling hubs.
 
 @app.get("/api/market-rates")
 def get_market_rates(
@@ -984,7 +990,8 @@ def get_market_rates(
     }
 
 
-# ==================== POST-HARVEST LOGISTICS ENDPOINTS ====================
+# [GROUP 8: POST-HARVEST LOGISTICS & MILL QUEUE COORDINATOR]
+# Contribution: Delivers 3-dry-day district forecasts, spoilage curves, and cooperative mill slot reservations.
 
 @app.get("/api/logistics")
 def get_logistics(district: str = Query(default="Chitwan")):
@@ -1034,7 +1041,8 @@ def book_logistics_slot(payload: MillBookRequest):
     }
 
 
-# ==================== AI / ML CROP DIAGNOSTIC ENDPOINTS ====================
+# [GROUP 9: AI / ML CROP PATHOLOGY CLASSIFIER]
+# Contribution: Classifies client-extracted leaf vision features into diseases, treatment plans, and yield savings.
 
 @app.post("/api/ai/diagnose")
 def diagnose_crop(
@@ -1178,7 +1186,8 @@ def get_ai_history(
     }
 
 
-# ==================== STATIC FRONTEND MOUNT (LOCAL DEV) ====================
+# [GROUP 10: LOCAL STATIC ASSET HOSTING]
+# Contribution: Serves the public HTML/CSS/JS portal directly when running Uvicorn locally.
 
 _public_dir = Path(__file__).resolve().parent.parent / "public"
 if _public_dir.exists():

@@ -20,7 +20,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
 </head>
 <body>
-  <!-- Clean Institutional Top Navbar -->
+  <!-- [GROUP 1: GLOBAL INSTITUTIONAL NAVBAR & CONTROLS] Contribution: Provides site navigation, Light/Dark theme switch, EN/NE toggle, and Sign-In status. -->
   <header class="navbar">
     <div class="container navbar-inner">
       <a href="#marketplace" class="brand" id="brandHomeLink">
@@ -68,11 +68,11 @@
     </div>
   </header>
 
-  <!-- Notification Toast -->
+  <!-- [GROUP 2: GLOBAL TOAST FEEDBACK] Contribution: Displays non-intrusive status confirmations for trades, auth, and slot bookings. -->
   <div id="toastBanner" class="toast hidden" role="status"></div>
 
   <main>
-    <!-- ==================== VIEW 1: MARKETPLACE ==================== -->
+    <!-- [GROUP 3: MARKETPLACE EXCHANGE VIEW] Contribution: Displays the hero banner, role workspace, crop/district filters, and 3-column verified harvest cards. -->
     <section id="view-marketplace" class="view-section active">
       <!-- Subtle Institutional Hero Banner with Real Agriculture Photography -->
       <div class="hero-banner">
@@ -133,7 +133,7 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 2: MARKET PRICES (VALUATION) ==================== -->
+    <!-- [GROUP 4: MARKET PRICES & VALUATION VIEW] Contribution: Calculates fair NPR/kg wholesale prices and plots the 7-day Chart.js market trend. -->
     <section id="view-prices" class="view-section">
       <div class="container section-body">
         <div class="section-intro">
@@ -215,7 +215,7 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: AI CROP DOCTOR ==================== -->
+    <!-- [GROUP 5: AI CROP DOCTOR DIAGNOSTICS VIEW] Contribution: Captures/uploads leaf photos for TensorFlow.js + Canvas pathology diagnosis and treatment steps. -->
     <section id="view-doctor" class="view-section">
       <div class="container section-body">
         <div class="section-intro centered">
@@ -281,7 +281,7 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 4: HARVEST TIMING ==================== -->
+    <!-- [GROUP 6: HARVEST TIMING & MILL COORDINATOR VIEW] Contribution: Renders the 3-dry-day weather verdict, 3-day outlook, and cooperative mill slot booking card. -->
     <section id="view-timing" class="view-section">
       <div class="container section-body">
         <div class="timing-head">
@@ -339,7 +339,7 @@
     </section>
   </main>
 
-  <!-- ==================== SIGN IN / REGISTER MODAL ==================== -->
+  <!-- [GROUP 7: AUTHENTICATION & DEMO LOGIN MODAL] Contribution: Handles 1-click Farmer/Buyer demo access, email sign-in, and new account registration. -->
   <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="modal-card">
       <div class="modal-header">
@@ -423,7 +423,7 @@
     </div>
   </div>
 
-  <!-- ==================== MAKE OFFER MODAL ==================== -->
+  <!-- [GROUP 8: DIRECT PURCHASE OFFER MODAL] Contribution: Allows commercial buyers to submit price and quantity bids on active harvest lots. -->
   <div id="offerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="offerModalTitle">
     <div class="modal-card modal-sm">
       <div class="modal-header">
@@ -457,6 +457,7 @@
     </div>
   </div>
 
+  <!-- [GROUP 9: INSTITUTIONAL FOOTER] Contribution: Displays official portal attribution at the bottom of all views. -->
   <footer class="footer">
     <div class="container footer-inner">
       <span>AgriPulse National Exchange (कृषि तथा बजार सूचना प्रणाली)</span>

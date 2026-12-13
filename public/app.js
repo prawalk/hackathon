@@ -1,6 +1,8 @@
 (function () {
   'use strict';
 
+  // [GROUP 1: STATIC CROP MEDIA & OFFLINE FALLBACK DATASETS]
+  // Contribution: Supplies verified Unsplash crop photography and pre-loaded Nepali trade/market data for offline Live Server use.
   const TOKEN_KEY = 'agripulse_jwt_token';
   const USER_KEY = 'agripulse_user_profile';
   const THEME_KEY = 'agripulse_theme';
@@ -186,6 +188,8 @@
     },
   };
 
+  // [GROUP 2: APPLICATION STATE & NETWORK/FORMATTING UTILITIES]
+  // Contribution: Holds active UI/session state and provides authenticated API requests, toast feedback, and NPR formatting.
   const state = {
     lang: 'en',
     theme: localStorage.getItem(THEME_KEY) || 'light',
@@ -242,7 +246,8 @@
     return 'NPR ' + Math.round(Number(n) || 0).toLocaleString('en-US');
   }
 
-  // ==================== THEME & LANGUAGE SWITCH ====================
+  // [GROUP 3: THEME (LIGHT/DARK) & BILINGUAL (EN/NE) CONTROLLER]
+  // Contribution: Persists Light/Dark appearance, updates Chart.js colors, and switches all UI labels between English and Nepali.
 
   function applyTheme() {
     const isDark = state.theme === 'dark';
@@ -291,6 +296,9 @@
   }
 
   // ==================== AUTHENTICATION & FALLBACK ====================
+
+  // [GROUP 4: AUTHENTICATION & SESSION MANAGEMENT]
+  // Contribution: Manages JWT session persistence, 1-click Farmer/Buyer demo access, sign-in, and header account badges.
 
   function renderAuthHeader() {
     const slot = document.getElementById('authSlot');
@@ -386,7 +394,8 @@
     }
   }
 
-  // ==================== MARKETPLACE VIEW ====================
+  // [GROUP 5: MARKETPLACE EXCHANGE & B2B OFFER WORKFLOW]
+  // Contribution: Renders the 3-column harvest cards, crop/district filters, farmer lot posting, and buyer offer actions.
 
   function renderRoleActionPanel() {
     const panel = document.getElementById('roleActionPanel');
@@ -624,7 +633,8 @@
     });
   }
 
-  // ==================== MARKET PRICES (VALUATION) ====================
+  // [GROUP 6: MARKET PRICE VALUATION & CHART.JS TREND]
+  // Contribution: Computes fair wholesale NPR prices by crop/district/quantity and renders the 7-day price trend chart.
 
   async function loadMarketValuation() {
     const crop = document.getElementById('valCrop').value;
@@ -714,7 +724,8 @@
     });
   }
 
-  // ==================== AI CROP DOCTOR ====================
+  // [GROUP 7: AI CROP DOCTOR (TENSORFLOW.JS + CANVAS VISION)]
+  // Contribution: Extracts leaf lesion colors in browser, classifies pathology via FastAPI/fallback, and renders treatment steps.
 
   async function initMobileNet() {
     const badge = document.getElementById('mlEngineBadge');
@@ -913,7 +924,8 @@
       });
   }
 
-  // ==================== HARVEST TIMING ====================
+  // [GROUP 8: HARVEST TIMING & MILL COORDINATOR]
+  // Contribution: Displays the 3-dry-day weather verdict, 3-day outlook, and reserves cooperative mill capacity slots.
 
   async function loadHarvestTiming() {
     const district = document.getElementById('timingDistrictSelect').value;
@@ -979,7 +991,8 @@
       'Available capacity: ' + slot.remaining_mt + ' / ' + slot.capacity_mt + ' MT';
   }
 
-  // ==================== NAVIGATION & BOOT ====================
+  // [GROUP 9: NAVIGATION ROUTER & APPLICATION BOOTSTRAP]
+  // Contribution: Switches active portal views, binds all UI event listeners, and initializes data on page load.
 
   function switchView(viewName) {
     state.activeView = viewName;
