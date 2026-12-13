@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HarvestWindow — Post-Harvest Timing, Mill Coordination &amp; 6-Hour Spoilage Router</title>
+  <meta
+    name="description"
+    content="Zero-dependency agricultural decision platform solving post-harvest food loss across Nepali farming cooperatives using deterministic lookup tables, weather drying windows, and staggered mill scheduling."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <!-- Top Header & Scenario Switcher -->
+  <header class="site-header">
+    <div class="header-main">
+      <div class="container header-flex">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 20h10" />
+              <path d="M10 20c5.5-2.5.8-6.4 3-10" />
+              <path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z" />
+              <path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title-row">
+              <h1>HarvestWindow</h1>
+              <span class="pill-badge">Nepal Cooperative Edition</span>
+            </div>
+            <p class="brand-subtitle">
+              Post-Harvest Timing, Mill Coordination &amp; 6-Hour Spoilage Router
+            </p>
+          </div>
+        </div>
+
+        <div class="scenario-control">
+          <label for="scenarioSelect" class="scenario-label">Demo Scenario</label>
+          <select id="scenarioSelect" class="scenario-select" aria-label="Select Demo Scenario">
+            <option value="normal">Normal Harvest Season</option>
+            <option value="monsoon">Incoming Monsoon / Rain Alert</option>
+            <option value="bottleneck">Peak Harvest Mill Bottleneck</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top KPI Summary Banner -->
+    <div class="kpi-banner">
+      <div class="container">
+        <div class="kpi-banner-head">
+          <span class="impact-tag">District Impact Summary</span>
+          <span id="scenarioDescription" class="scenario-desc">
+            Balanced post-harvest drying window across Chitwan, Kavre &amp; Jhapa clusters.
+          </span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-green">
+            <div class="kpi-label">Village Grain Saved (3-Day Rule)</div>
+            <div class="kpi-value" id="kpiGrainSaved">0.0 <span class="unit">MT</span></div>
+            <div class="kpi-sub" id="kpiGrainSavedSub">Across 18 cooperative farm plots</div>
+          </div>
+
+          <div class="kpi-card kpi-forest">
+            <div class="kpi-label">Mill Queue Spoilage Prevented</div>
+            <div class="kpi-value" id="kpiMillPrevented">0.0 <span class="unit">MT</span></div>
+            <div class="kpi-sub" id="kpiMillPreventedSub">Staggered 14-day intake schedule</div>
+          </div>
+
+          <div class="kpi-card kpi-amber">
+            <div class="kpi-label">Optimal Route Profit Lift (NPR)</div>
+            <div class="kpi-value" id="kpiProfitLift">+0.0%</div>
+            <div class="kpi-sub" id="kpiProfitLiftSub">NPR +0 net advantage</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Module Navigation Tabs -->
+    <nav class="tab-nav" aria-label="Primary Modules">
+      <div class="container tab-list">
+        <button type="button" class="tab-btn active" data-tab="drying">
+          <span class="tab-num">1</span>
+          <span>Three Dry Days Advisor</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="mill">
+          <span class="tab-num">2</span>
+          <span>Mill Queue Coordinator</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="router">
+          <span class="tab-num">3</span>
+          <span>6-Hour Spoilage Router</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- ==================== MODULE 1: THREE DRY DAYS ==================== -->
+    <section id="tab-drying" class="tab-panel active" aria-labelledby="drying-heading">
+      <!-- Verdict Hero Banner -->
+      <div id="dryingVerdictBox" class="verdict-banner verdict-green">
+        <div class="verdict-left">
+          <div class="verdict-badges">
+            <span id="dryingVerdictBadge" class="status-badge badge-green">HARVEST NOW</span>
+            <span id="dryingCropMeta" class="meta-chip">Paddy (Rice) · Target ≤ 14.0% Moisture</span>
+          </div>
+          <p id="dryingVerdictExplain" class="verdict-explain">
+            Three consecutive dry days detected. Natural sun-drying avoids mold loss.
+          </p>
+        </div>
+        <div class="verdict-metrics">
+          <div class="verdict-stat">
+            <span class="stat-label">Field Grain Saved</span>
+            <strong id="dryingFieldSaved" class="stat-val">+0.00 MT</strong>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="verdict-stat">
+            <span class="stat-label">18-Plot Village Gain</span>
+            <strong id="dryingVillageSaved" class="stat-val amber">+0.0 MT</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="module-grid">
+        <!-- Module 1 Controls -->
+        <aside class="card controls-card">
+          <h2 id="drying-heading" class="card-title">Field &amp; Weather Controls</h2>
+          <p class="card-desc">
+            Select crop type, field tonnage, or adjust daily rain risk to test the 3-Day Rule.
+          </p>
+
+          <div class="control-group">
+            <label for="dryingCropSelect" class="control-label">Crop Type</label>
+            <select id="dryingCropSelect" class="form-select">
+              <option value="Paddy (Rice)">Paddy (Rice) — Chaite / Mansuli</option>
+              <option value="Wheat">Wheat — Gautam / Vijay</option>
+              <option value="Lentils (Pulses)">Lentils (Pulses) — Masuro</option>
+              <option value="Maize">Maize — Arun-2</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <div class="range-header">
+              <label for="dryingYieldSlider" class="control-label">Field Yield (Metric Tons)</label>
+              <span id="dryingYieldVal" class="mono-pill">8.5 MT</span>
+            </div>
+            <input
+              type="range"
+              id="dryingYieldSlider"
+              min="1.0"
+              max="20.0"
+              step="0.5"
+              value="8.5"
+              class="range-input"
+            />
+            <div class="range-bounds">
+              <span>1.0 MT</span>
+              <span>10.0 MT</span>
+              <span>20.0 MT</span>
+            </div>
+          </div>
+
+          <div class="lookup-box">
+            <h3>Deterministic Crop Thresholds</h3>
+            <div class="lookup-rows">
+              <div><span>Max Safe Rain Prob</span><strong id="lookupMaxRain">≤ 30%</strong></div>
+              <div><span>Min Dry Temp</span><strong id="lookupMinTemp">≥ 24°C</strong></div>
+              <div><span>Wet-Cut Mold Loss</span><strong id="lookupMoldLoss" class="text-red">24%</strong></div>
+              <div><span>Dryer Cost / MT</span><strong id="lookupDryCost">NPR 2,400</strong></div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Module 1 Forecast Strip & Chart -->
+        <div class="content-stack">
+          <div class="card">
+            <div class="card-head-row">
+              <div>
+                <h2 class="card-title">5-Day Weather Forecast Strip</h2>
+                <p class="card-desc">
+                  Each day is marked <strong>DRY</strong> or <strong>WET</strong> based on crop temperature &amp; rain thresholds.
+                </p>
+              </div>
+              <span id="dryingWindowTag" class="window-tag">Safe Window: Days 1–3</span>
+            </div>
+
+            <div id="forecastStrip" class="forecast-strip">
+              <!-- Populated dynamically by app.js -->
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head-row">
+              <div>
+                <h2 class="card-title">Usable Dry Grain Across 18 Village Plots (3-Day Rule vs. Fixed Date)</h2>
+                <p class="card-desc">
+                  Comparison across Chitwan, Kavre, and Jhapa smallholder plots (Metric Tons).
+                </p>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="dryingChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 2: MILL QUEUE COORDINATOR ==================== -->
+    <section id="tab-mill" class="tab-panel" aria-labelledby="mill-heading">
+      <div class="card mill-controls-bar">
+        <div class="mill-controls-flex">
+          <div class="mill-slider-block">
+            <div class="range-header">
+              <label for="millCapacitySlider" class="control-label">
+                Daily Cooperative Mill Capacity
+              </label>
+              <span id="millCapacityVal" class="mono-pill">18 Tons/Day</span>
+            </div>
+            <input
+              type="range"
+              id="millCapacitySlider"
+              min="10"
+              max="50"
+              step="1"
+              value="18"
+              class="range-input"
+            />
+            <div class="range-bounds">
+              <span>10 T/Day (Tight)</span>
+              <span>30 T/Day</span>
+              <span>50 T/Day</span>
+            </div>
+          </div>
+
+          <div class="mode-toggle-group" role="group" aria-label="Mill Scheduling Mode">
+            <button type="button" id="btnMillUnscheduled" class="mode-btn">
+              Without Coordination
+            </button>
+            <button type="button" id="btnMillScheduled" class="mode-btn active">
+              With Staggered Schedule
+            </button>
+          </div>
+        </div>
+
+        <div class="mill-kpi-row">
+          <div class="mini-kpi">
+            <span>Total Cooperative Volume</span>
+            <strong id="millTotalVolume">0.0 MT</strong>
+          </div>
+          <div class="mini-kpi">
+            <span>Peak Queue Wait Time</span>
+            <strong id="millPeakWait">0 hrs</strong>
+          </div>
+          <div class="mini-kpi">
+            <span>Queue Spoilage (Active Mode)</span>
+            <strong id="millActiveSpoiled">0.0 MT</strong>
+          </div>
+          <div class="mini-kpi highlight">
+            <span>Spoilage Prevented by Staggering</span>
+            <strong id="millSavedDisplay">0.0 MT</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="mill-grid">
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2 id="mill-heading" class="card-title">14-Day Mill Intake vs. Daily Capacity Threshold</h2>
+              <p id="millChartSubtitle" class="card-desc">
+                Staggered scheduling spreads 12 Nepali plots across 14 days to keep daily intake below the red capacity line.
+              </p>
+            </div>
+          </div>
+          <div class="chart-wrap chart-tall">
+            <canvas id="millChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h2 class="card-title">Farmer Harvest Schedule (12 Nepali Plots)</h2>
+              <p class="card-desc">
+                Baseline clustered Days 1–3 vs. staggered 14-day mill slot assignment.
+              </p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="schedule-table">
+              <thead>
+                <tr>
+                  <th>Farmer &amp; Village</th>
+                  <th>Crop</th>
+                  <th>Tons</th>
+                  <th>Unsched.</th>
+                  <th>Assigned</th>
+                </tr>
+              </thead>
+              <tbody id="millScheduleBody">
+                <!-- Populated dynamically by app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 3: 6-HOUR SPOILAGE ROUTER ==================== -->
+    <section id="tab-router" class="tab-panel" aria-labelledby="router-heading">
+      <!-- Actionable Recommendation Banner -->
+      <div id="routerActionBanner" class="verdict-banner verdict-green">
+        <div class="verdict-left">
+          <div class="verdict-badges">
+            <span id="routerActionBadge" class="status-badge badge-green">
+              HARVEST IN NEXT 48 HOURS → ROUTE TO COLD STORE HUB
+            </span>
+          </div>
+          <p id="routerActionExplain" class="verdict-explain">
+            Cold Store / Regional Hub yields higher net NPR profit despite longer transit.
+          </p>
+        </div>
+        <div class="verdict-metrics">
+          <div class="verdict-stat">
+            <span class="stat-label">Best Net Profit</span>
+            <strong id="routerBestProfit" class="stat-val">NPR 0</strong>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="verdict-stat">
+            <span class="stat-label">Net Advantage</span>
+            <strong id="routerNetAdvantage" class="stat-val amber">+0.0%</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="module-grid">
+        <!-- Module 3 Controls -->
+        <aside class="card controls-card">
+          <h2 id="router-heading" class="card-title">Spoilage &amp; Transit Controls</h2>
+          <p class="card-desc">
+            Deterministic lookup model: Crop Base Rate × Temp Multiplier × Transit Hours.
+          </p>
+
+          <div class="control-group">
+            <label for="routerCropSelect" class="control-label">Perishable / Cash Crop</label>
+            <select id="routerCropSelect" class="form-select">
+              <option value="Tomatoes">Tomatoes (1,800 kg batch)</option>
+              <option value="Leafy Greens">Leafy Greens — Rayo Saag (950 kg batch)</option>
+              <option value="Potatoes">Potatoes — Mustang/Kavre (3,500 kg batch)</option>
+              <option value="Pulses">Pulses — Lentils (2,200 kg batch)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <div class="range-header">
+              <label for="routerTempSlider" class="control-label">Ambient Temperature</label>
+              <span id="routerTempVal" class="mono-pill">26°C</span>
+            </div>
+            <input
+              type="range"
+              id="routerTempSlider"
+              min="15"
+              max="42"
+              step="1"
+              value="26"
+              class="range-input"
+            />
+            <div class="range-bounds">
+              <span>15°C (Cool)</span>
+              <span>28°C</span>
+              <span>42°C (Heatwave)</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="range-header">
+              <label for="routerLocalHrsSlider" class="control-label">
+                Travel to Nearest Local Market (Haat)
+              </label>
+              <span id="routerLocalHrsVal" class="mono-pill">1.5 hrs</span>
+            </div>
+            <input
+              type="range"
+              id="routerLocalHrsSlider"
+              min="0.5"
+              max="8.0"
+              step="0.5"
+              value="1.5"
+              class="range-input"
+            />
+          </div>
+
+          <div class="control-group">
+            <div class="range-header">
+              <label for="routerHubHrsSlider" class="control-label">
+                Travel to Cold Store / Regional Hub
+              </label>
+              <span id="routerHubHrsVal" class="mono-pill">7.5 hrs</span>
+            </div>
+            <input
+              type="range"
+              id="routerHubHrsSlider"
+              min="2.0"
+              max="24.0"
+              step="0.5"
+              value="7.5"
+              class="range-input"
+            />
+          </div>
+
+          <div class="lookup-box">
+            <h3>Active Batch Economics (NPR)</h3>
+            <div class="lookup-rows">
+              <div><span>Batch Weight</span><strong id="routerBatchKg">1,800 kg</strong></div>
+              <div><span>Temp Multiplier</span><strong id="routerTempMult">1.05×</strong></div>
+              <div><span>Local Market Price</span><strong id="routerLocalPrice">NPR 52/kg</strong></div>
+              <div><span>Cold Hub Price</span><strong id="routerHubPrice">NPR 86/kg</strong></div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Module 3 Route Comparison Cards & Spoilage Curve -->
+        <div class="content-stack">
+          <div class="route-cards-grid">
+            <div id="cardLocalRoute" class="card route-card">
+              <div class="route-card-head">
+                <h3>Nearest Local Haat Market</h3>
+                <span id="badgeLocalWinner" class="winner-pill hidden">RECOMMENDED</span>
+              </div>
+              <div class="route-metrics">
+                <div><span>Transit Time</span><strong id="localTransitOut">1.5 hrs</strong></div>
+                <div><span>Spoilage Loss</span><strong id="localSpoilageOut" class="text-red">0.0%</strong></div>
+                <div><span>Sellable Weight</span><strong id="localUsableOut">0 kg</strong></div>
+                <div><span>Transport Cost</span><strong id="localCostOut">NPR 0</strong></div>
+              </div>
+              <div class="route-net-row">
+                <span>Net Profit (NPR)</span>
+                <strong id="localNetOut" class="net-npr">NPR 0</strong>
+              </div>
+            </div>
+
+            <div id="cardHubRoute" class="card route-card">
+              <div class="route-card-head">
+                <h3>Cold Store / Regional Hub</h3>
+                <span id="badgeHubWinner" class="winner-pill hidden">RECOMMENDED</span>
+              </div>
+              <div class="route-metrics">
+                <div><span>Transit Time</span><strong id="hubTransitOut">7.5 hrs</strong></div>
+                <div><span>Spoilage Loss</span><strong id="hubSpoilageOut" class="text-red">0.0%</strong></div>
+                <div><span>Sellable Weight</span><strong id="hubUsableOut">0 kg</strong></div>
+                <div><span>Transport + Cold Fee</span><strong id="hubCostOut">NPR 0</strong></div>
+              </div>
+              <div class="route-net-row">
+                <span>Net Profit (NPR)</span>
+                <strong id="hubNetOut" class="net-npr">NPR 0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head-row">
+              <div>
+                <h2 class="card-title">0–72 Hour Cumulative Spoilage Risk Curve</h2>
+                <p id="routerCurveSubtitle" class="card-desc">
+                  Ambient transit deterioration vs. cold-chain protected curve at 26°C.
+                </p>
+              </div>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="routerChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-flex">
+      <span><strong>HarvestWindow</strong> — Zero-Dependency Static Agricultural Decision Platform</span>
+      <span>Deterministic Lookup Tables · Nepali Villages &amp; NPR Pricing · Vercel Static Ready</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
