@@ -1123,6 +1123,56 @@ canvas {
   color: var(--navy);
 }
 
+.timing-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mill-book-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.mill-book-controls select {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--navy);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.mill-book-controls .btn {
+  flex: 1;
+}
+
+.mill-bookings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.mill-booking-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  color: var(--navy);
+}
+
 /* [GROUP 11: MODALS, TOAST, FOOTER & RESPONSIVE BREAKPOINTS]
    Contribution: Styles auth/offer popups, feedback toasts, institutional footer, and mobile grids. */
 .modal-backdrop {

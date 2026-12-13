@@ -1465,15 +1465,18 @@
     const district = document.getElementById('timingDistrictSelect').value;
     let weather;
     let slot;
+    let bookings = [];
 
     try {
       const data = await apiFetch('/api/logistics?district=' + encodeURIComponent(district));
       weather = data.weather;
       slot = data.mill_slots.find((s) => s.hub === district) || data.mill_slots[0];
+      bookings = data.bookings || [];
     } catch (_err) {
       const fb = FALLBACK_LOGISTICS[district] || FALLBACK_LOGISTICS.Chitwan;
       weather = fb;
       slot = fb.slot;
+      bookings = fb.bookings || [];
     }
 
     state.activeTimingSlotId = slot.id;
@@ -1493,36 +1496,71 @@
     const pill = document.getElementById('timingVerdictStatus');
     pill.textContent =
       weather.status === 'green'
-        ? '3 DRY DAYS AHEAD'
+        ? isNe ? '३ सुक्खा दिन अगाडि' : '3 DRY DAYS AHEAD'
         : weather.status === 'amber'
-        ? 'WAIT FOR DRY WINDOW'
-        : 'RAIN ALERT';
+        ? isNe ? 'सुक्खा समय पर्खनुहोस्' : 'WAIT FOR DRY WINDOW'
+        : isNe ? 'वर्षा चेतावनी' : 'RAIN ALERT';
     pill.className =
       'status-pill ' +
       (weather.status === 'green' ? 'pill-green' : weather.status === 'amber' ? 'pill-amber' : 'pill-red');
 
+    const srcEl = document.getElementById('timingWeatherSource');
+    if (srcEl) {
+      srcEl.textContent = weather.weather_source || 'Open-Meteo Live Forecast';
+      srcEl.className =
+        'status-pill ' +
+        ((weather.weather_source || '').indexOf('Open-Meteo') !== -1 ? 'pill-green' : 'pill-neutral');
+    }
+
+    const humPart = typeof weather.humidity_pct === 'number' ? ' · ' + weather.humidity_pct + '% RH' : '';
     document.getElementById('timingWeatherTitle').textContent =
-      district + ' (' + weather.temp_c + '°C)';
+      district + ' (' + weather.temp_c + '°C' + humPart + ')';
 
     const daysList = document.getElementById('timingDaysList');
     daysList.innerHTML = '';
-    weather.days.slice(0, 3).forEach((d) => {
+    (weather.days || []).slice(0, 5).forEach((d) => {
       const row = document.createElement('div');
       row.className = 'timing-day-row';
+      const precipText = typeof d.precip_mm === 'number' ? ' · ' + d.precip_mm + ' mm' : '';
       row.innerHTML =
         '<strong>' + d.day + '</strong>' +
-        '<span>' + d.temp_c + '°C · Rain ' + d.rain_pct + '%</span>' +
+        '<span>' + d.temp_c + '°C · ' + (isNe ? 'वर्षा ' : 'Rain ') + d.rain_pct + '%' + precipText + '</span>' +
         '<span class="status-pill ' + (d.dry ? 'pill-green' : 'pill-red') + '">' +
-          (d.dry ? 'Dry' : 'Wet') +
+          (d.dry ? (isNe ? 'सुक्खा' : 'Dry') : (isNe ? 'वर्षा' : 'Wet')) +
         '</span>';
       daysList.appendChild(row);
     });
 
     document.getElementById('timingMillFacility').textContent = slot.facility;
     document.getElementById('timingMillSlotInfo').textContent =
-      'Next open slot: ' + slot.day + ', ' + slot.window;
+      (isNe ? 'खुला पालो: ' : 'Next open slot: ') + slot.day + ', ' + slot.window;
     document.getElementById('timingMillRemaining').textContent =
-      'Available capacity: ' + slot.remaining_mt + ' / ' + slot.capacity_mt + ' MT';
+      (isNe ? 'बाँकी क्षमता: ' : 'Available capacity: ') +
+      slot.remaining_mt +
+      ' / ' +
+      slot.capacity_mt +
+      ' MT';
+
+    const bookingsEl = document.getElementById('timingBookingsList');
+    if (bookingsEl) {
+      if (!bookings.length) {
+        bookingsEl.innerHTML =
+          '<p class="muted-text" style="font-size:0.84rem">' +
+            (isNe ? 'यस मिलमा हाल कुनै बुकिङ छैन।' : 'No recent bookings recorded yet for this district.') +
+          '</p>';
+      } else {
+        bookingsEl.innerHTML = bookings
+          .slice(0, 3)
+          .map(
+            (b) =>
+              '<div class="mill-booking-item">' +
+                '<span><strong>' + b.farmer_name + '</strong> · ' + b.quantity_mt + ' MT</span>' +
+                '<span class="status-pill pill-green">' + (isNe ? 'पक्का' : 'Confirmed') + '</span>' +
+              '</div>'
+          )
+          .join('');
+      }
+    }
   }
 
   // [GROUP 9: NAVIGATION ROUTER & APPLICATION BOOTSTRAP]
@@ -1767,17 +1805,32 @@
     document.getElementById('timingDistrictSelect').addEventListener('change', loadHarvestTiming);
     document.getElementById('bookMillTurnBtn').addEventListener('click', async () => {
       const district = document.getElementById('timingDistrictSelect').value;
+      const qtySelect = document.getElementById('bookMillQtySelect');
+      const qtyMt = qtySelect ? Number(qtySelect.value) || 2.0 : 2.0;
       try {
         const resp = await apiFetch('/api/logistics/book', {
           method: 'POST',
-          body: JSON.stringify({ slot_id: state.activeTimingSlotId, quantity_mt: 2.0 }),
+          body: JSON.stringify({
+            slot_id: state.activeTimingSlotId,
+            quantity_mt: qtyMt,
+            farmer_name: state.user ? state.user.full_name : undefined,
+          }),
         });
         showToast(resp.message);
         await loadHarvestTiming();
-      } catch (_err) {
+      } catch (err) {
+        if (!isStaticServerMissingApi(err)) {
+          showToast(err.message);
+          return;
+        }
         const fb = FALLBACK_LOGISTICS[district] || FALLBACK_LOGISTICS.Chitwan;
-        fb.slot.remaining_mt = Math.max(0, Number((fb.slot.remaining_mt - 2.0).toFixed(1)));
-        showToast('Reserved 2.0 MT at ' + fb.slot.facility + ' (' + fb.slot.day + ').');
+        fb.slot.remaining_mt = Math.max(0, Number((fb.slot.remaining_mt - qtyMt).toFixed(1)));
+        fb.bookings = fb.bookings || [];
+        fb.bookings.unshift({
+          farmer_name: state.user ? state.user.full_name : 'Cooperative Producer',
+          quantity_mt: qtyMt,
+        });
+        showToast('Reserved ' + qtyMt + ' MT at ' + fb.slot.facility + ' (' + fb.slot.day + ').');
         await loadHarvestTiming();
       }
     });

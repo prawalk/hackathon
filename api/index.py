@@ -161,8 +161,51 @@ class AIDiagnosis(Base):
     farmer = relationship("User", back_populates="diagnoses")
 
 
+class MillSlot(Base):
+    __tablename__ = "mill_slots"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slot_code = Column(String(20), unique=True, index=True, nullable=False)
+    hub = Column(String(80), nullable=False, index=True)
+    facility = Column(String(160), nullable=False)
+    day = Column(String(40), nullable=False)
+    window = Column(String(60), nullable=False)
+    capacity_mt = Column(Float, nullable=False)
+    booked_mt = Column(Float, default=0.0, nullable=False)
+
+    bookings = relationship("MillBooking", back_populates="slot")
+
+
+class MillBooking(Base):
+    __tablename__ = "mill_bookings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slot_id = Column(Integer, ForeignKey("mill_slots.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    farmer_name = Column(String(120), nullable=False)
+    district = Column(String(80), nullable=False)
+    quantity_mt = Column(Float, nullable=False)
+    status = Column(String(20), default="confirmed", nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    slot = relationship("MillSlot", back_populates="bookings")
+
+
 # [GROUP 2: AGRICULTURAL REFERENCE DATA & DATABASE SEEDING]
 # Contribution: Supplies Nepali district weather, hub spoilage data, mill slots, and initial demo accounts/listings on first boot.
+
+DISTRICT_COORDS = {
+    "Chitwan": (27.5291, 84.3542),
+    "Jhapa": (26.6456, 87.8937),
+    "Morang": (26.6745, 87.4608),
+    "Rupandehi": (27.6264, 83.3789),
+    "Kathmandu": (27.7172, 85.3240),
+    "Kavre": (27.6194, 85.5611),
+    "Kaski": (28.2096, 83.9856),
+}
+
+_WEATHER_CACHE: Dict[str, dict] = {}
+_WEATHER_CACHE_TTL = 1800  # 30-minute Open-Meteo cache per district
 
 HUB_LOGISTICS = {
     "Kalimati": {"district": "Kathmandu", "distance_factor": 1.25, "cold_chain": True},
@@ -253,13 +296,122 @@ DISTRICT_WEATHER = {
     },
 }
 
-MILL_SLOTS_STATE: List[dict] = [
-    {"id": "MS-01", "hub": "Chitwan", "facility": "Bharatpur Cooperative Mill", "day": "Thursday", "window": "09:00 AM - 12:00 PM", "capacity_mt": 18, "booked_mt": 11.5},
-    {"id": "MS-02", "hub": "Chitwan", "facility": "Bharatpur Cooperative Mill", "day": "Friday", "window": "09:00 AM - 12:00 PM", "capacity_mt": 18, "booked_mt": 6.0},
-    {"id": "MS-03", "hub": "Jhapa", "facility": "Kankai Grain Mill & Dryer", "day": "Thursday", "window": "01:00 PM - 05:00 PM", "capacity_mt": 22, "booked_mt": 14.0},
-    {"id": "MS-04", "hub": "Kavre", "facility": "Panchkhal Agro Cold & Mill", "day": "Saturday", "window": "10:00 AM - 02:00 PM", "capacity_mt": 15, "booked_mt": 4.5},
-    {"id": "MS-05", "hub": "Morang", "facility": "Biratnagar Regional Processing", "day": "Friday", "window": "08:00 AM - 12:00 PM", "capacity_mt": 24, "booked_mt": 9.0},
+DEFAULT_MILL_SLOTS = [
+    {"slot_code": "MS-01", "hub": "Chitwan", "facility": "Bharatpur Cooperative Mill", "day": "Next Open Slot", "window": "09:00 AM - 12:00 PM", "capacity_mt": 18.0, "booked_mt": 0.0},
+    {"slot_code": "MS-02", "hub": "Kaski", "facility": "Pokhara Agro Co-op Mill", "day": "Next Open Slot", "window": "09:00 AM - 12:00 PM", "capacity_mt": 18.0, "booked_mt": 0.0},
+    {"slot_code": "MS-03", "hub": "Jhapa", "facility": "Kankai Grain Mill & Dryer", "day": "Next Open Slot", "window": "01:00 PM - 05:00 PM", "capacity_mt": 22.0, "booked_mt": 0.0},
+    {"slot_code": "MS-04", "hub": "Kavre", "facility": "Panchkhal Agro Cold & Mill", "day": "Next Open Slot", "window": "10:00 AM - 02:00 PM", "capacity_mt": 15.0, "booked_mt": 0.0},
+    {"slot_code": "MS-05", "hub": "Morang", "facility": "Biratnagar Regional Processing", "day": "Next Open Slot", "window": "08:00 AM - 12:00 PM", "capacity_mt": 24.0, "booked_mt": 0.0},
+    {"slot_code": "MS-06", "hub": "Rupandehi", "facility": "Bhairahawa Lumbini Grain Mill", "day": "Next Open Slot", "window": "09:00 AM - 01:00 PM", "capacity_mt": 20.0, "booked_mt": 0.0},
+    {"slot_code": "MS-07", "hub": "Kathmandu", "facility": "Kalimati Grading & Cold Hub", "day": "Next Open Slot", "window": "10:00 AM - 03:00 PM", "capacity_mt": 16.0, "booked_mt": 0.0},
 ]
+
+
+def _evaluate_three_dry_days(days: List[dict]) -> tuple:
+    """Apply the deterministic 3-Dry-Day rule across a 5-day weather forecast."""
+    dry_flags = [bool(d.get("dry")) for d in days]
+    first_3dry_idx = None
+    for i in range(0, max(0, len(dry_flags) - 2)):
+        if dry_flags[i] and dry_flags[i + 1] and dry_flags[i + 2]:
+            first_3dry_idx = i
+            break
+
+    if first_3dry_idx == 0:
+        return (
+            "green",
+            "CLEAR 3-DRY-DAY WINDOW — Safe for Field Harvest & Natural Sun-Drying",
+            "३ सुक्खा दिनको सुरक्षित समय — आजै बाली काटेर सुकाउन उपयुक्त",
+        )
+    if first_3dry_idx is not None:
+        return (
+            "amber",
+            f"WAIT {first_3dry_idx} DAY(S) — Rain risk clears ahead of a 3-day dry window",
+            f"{first_3dry_idx} दिन पर्खनुहोस् — त्यसपछि लगातार ३ सुक्खा दिन आउँदैछ",
+        )
+    return (
+        "red",
+        "RAIN / HUMIDITY ALERT — Fewer than 3 consecutive dry days; route to mechanical dryer",
+        "वर्षा चेतावनी — लगातार ३ सुक्खा दिन छैन; सहकारी ड्रायरमा सुकाउनुहोस्",
+    )
+
+
+def fetch_open_meteo_weather(district: str) -> dict:
+    """Fetch live 5-day forecast from Open-Meteo for a Nepali district with 30-min cache and fallback."""
+    clean_district = district if district in DISTRICT_COORDS else "Chitwan"
+    now = time.time()
+    cached = _WEATHER_CACHE.get(clean_district)
+    if cached and (now - cached.get("_fetched_at", 0) < _WEATHER_CACHE_TTL):
+        return cached["data"]
+
+    lat, lon = DISTRICT_COORDS[clean_district]
+    url = (
+        f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+        "&daily=temperature_2m_max,precipitation_probability_max,precipitation_sum"
+        "&current=temperature_2m,relative_humidity_2m"
+        "&timezone=Asia%2FKathmandu&forecast_days=5"
+    )
+    try:
+        resp = httpx.get(url, timeout=6.0)
+        if resp.status_code == 200:
+            raw = resp.json()
+            daily = raw.get("daily") or {}
+            dates = daily.get("time") or []
+            temps = daily.get("temperature_2m_max") or []
+            rain_probs = daily.get("precipitation_probability_max") or []
+            precips = daily.get("precipitation_sum") or []
+
+            days = []
+            for idx, d_str in enumerate(dates[:5]):
+                t_max = round(float(temps[idx]), 1) if idx < len(temps) and temps[idx] is not None else 26.0
+                r_pct = int(round(float(rain_probs[idx]))) if idx < len(rain_probs) and rain_probs[idx] is not None else 0
+                p_mm = round(float(precips[idx]), 1) if idx < len(precips) and precips[idx] is not None else 0.0
+                is_dry = (r_pct <= 25) and (p_mm <= 1.0)
+                try:
+                    dt_label = datetime.strptime(d_str, "%Y-%m-%d").strftime("%a %b %d")
+                except ValueError:
+                    dt_label = d_str
+                days.append({
+                    "day": f"Day {idx + 1} · {dt_label}",
+                    "date": d_str,
+                    "temp_c": t_max,
+                    "rain_pct": r_pct,
+                    "precip_mm": p_mm,
+                    "dry": is_dry,
+                })
+
+            if days:
+                current = raw.get("current") or {}
+                cur_temp = (
+                    round(float(current["temperature_2m"]), 1)
+                    if current.get("temperature_2m") is not None
+                    else days[0]["temp_c"]
+                )
+                cur_hum = (
+                    int(round(float(current["relative_humidity_2m"])))
+                    if current.get("relative_humidity_2m") is not None
+                    else 55
+                )
+                status, v_en, v_ne = _evaluate_three_dry_days(days)
+                result = {
+                    "district": clean_district,
+                    "temp_c": cur_temp,
+                    "humidity_pct": cur_hum,
+                    "status": status,
+                    "verdict_en": v_en,
+                    "verdict_ne": v_ne,
+                    "days": days,
+                    "weather_source": "Open-Meteo Live Forecast",
+                }
+                _WEATHER_CACHE[clean_district] = {"_fetched_at": now, "data": result}
+                return result
+    except Exception:
+        pass
+
+    fallback = dict(DISTRICT_WEATHER.get(clean_district, DISTRICT_WEATHER["Chitwan"]))
+    fallback["district"] = clean_district
+    fallback["humidity_pct"] = fallback["days"][0].get("humidity", 55) if fallback.get("days") else 55
+    fallback["weather_source"] = "Regional Weather Reference (Offline)"
+    return fallback
 
 CROP_SPOILAGE_RATES = {
     "Paddy (Rice)": 0.32,
@@ -322,6 +474,9 @@ def ensure_seeded(db: Session):
     Base.metadata.create_all(bind=engine)
     if db.query(User).count() == 0:
         seed_database(db)
+    if db.query(MillSlot).count() == 0:
+        db.add_all([MillSlot(**slot_data) for slot_data in DEFAULT_MILL_SLOTS])
+        db.commit()
     _SEED_DONE = True
 
 
@@ -700,6 +855,7 @@ class UpdateOfferRequest(BaseModel):
 class MillBookRequest(BaseModel):
     slot_id: str
     quantity_mt: float = Field(default=2.0, gt=0)
+    farmer_name: Optional[str] = None
 
 
 class AIDiagnoseRequest(BaseModel):
@@ -1258,7 +1414,7 @@ def get_market_rates(
         for idx, f in enumerate(trend_factors)
     ]
 
-    weather = DISTRICT_WEATHER.get(district, DISTRICT_WEATHER["Chitwan"])
+    weather = fetch_open_meteo_weather(district)
     temp_c = weather["temp_c"]
     temp_mult = 0.8 if temp_c <= 24 else (1.0 if temp_c <= 29 else (1.35 if temp_c <= 33 else 1.65))
     hourly_spoil = CROP_SPOILAGE_RATES.get(crop, 0.45)
@@ -1340,8 +1496,12 @@ def get_market_rates(
 # Contribution: Delivers 3-dry-day district forecasts, spoilage curves, and cooperative mill slot reservations.
 
 @api_router.get("/logistics")
-def get_logistics(district: str = Query(default="Chitwan")):
-    weather = DISTRICT_WEATHER.get(district, DISTRICT_WEATHER["Chitwan"])
+def get_logistics(
+    district: str = Query(default="Chitwan"),
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    weather = fetch_open_meteo_weather(district)
     spoilage_curve = []
     for hr in [0, 6, 12, 18, 24, 36, 48, 60, 72]:
         t_mult = 1.0 if weather["temp_c"] <= 28 else 1.4
@@ -1352,38 +1512,100 @@ def get_logistics(district: str = Query(default="Chitwan")):
             "paddy_wet_queue": min(65.0, round(0.45 * t_mult * hr, 1)),
         })
 
+    db_slots = db.query(MillSlot).order_by(MillSlot.id.asc()).all()
+    mill_slots = [
+        {
+            "id": s.slot_code,
+            "db_id": s.id,
+            "hub": s.hub,
+            "facility": s.facility,
+            "day": s.day,
+            "window": s.window,
+            "capacity_mt": round(s.capacity_mt, 1),
+            "booked_mt": round(s.booked_mt, 1),
+            "remaining_mt": round(max(0.0, s.capacity_mt - s.booked_mt), 1),
+        }
+        for s in db_slots
+    ]
+
+    booking_query = db.query(MillBooking).filter(MillBooking.district == district)
+    if user:
+        booking_query = db.query(MillBooking).filter(
+            (MillBooking.user_id == user.id) | (MillBooking.district == district)
+        )
+    recent_bookings = (
+        booking_query.order_by(MillBooking.created_at.desc()).limit(6).all()
+    )
+
     return {
         "district": district,
         "weather": weather,
-        "mill_slots": [
+        "mill_slots": mill_slots,
+        "bookings": [
             {
-                **s,
-                "remaining_mt": round(max(0.0, s["capacity_mt"] - s["booked_mt"]), 1),
+                "id": b.id,
+                "slot_id": b.slot.slot_code if b.slot else "",
+                "facility": b.slot.facility if b.slot else "",
+                "farmer_name": b.farmer_name,
+                "district": b.district,
+                "quantity_mt": b.quantity_mt,
+                "status": b.status,
+                "created_at": b.created_at.isoformat() if b.created_at else "",
             }
-            for s in MILL_SLOTS_STATE
+            for b in recent_bookings
         ],
         "spoilage_curve": spoilage_curve,
     }
 
 
 @api_router.post("/logistics/book")
-def book_logistics_slot(payload: MillBookRequest):
-    slot = next((s for s in MILL_SLOTS_STATE if s["id"] == payload.slot_id), None)
+def book_logistics_slot(
+    payload: MillBookRequest,
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
+    slot = db.query(MillSlot).filter(MillSlot.slot_code == payload.slot_id).first()
+    if not slot and payload.slot_id.isdigit():
+        slot = db.query(MillSlot).filter(MillSlot.id == int(payload.slot_id)).first()
     if not slot:
         raise HTTPException(status_code=404, detail="Mill slot not found.")
-    remaining = round(slot["capacity_mt"] - slot["booked_mt"], 1)
+
+    remaining = round(max(0.0, slot.capacity_mt - slot.booked_mt), 2)
     if payload.quantity_mt > remaining:
         raise HTTPException(
             status_code=400,
             detail=f"Slot only has {remaining} MT capacity remaining.",
         )
-    slot["booked_mt"] = round(slot["booked_mt"] + payload.quantity_mt, 1)
+
+    slot.booked_mt = round(slot.booked_mt + payload.quantity_mt, 2)
+    farmer_label = (
+        user.full_name
+        if user
+        else ((payload.farmer_name or "").strip() or "Walk-in Cooperative Producer")
+    )
+    booking = MillBooking(
+        slot_id=slot.id,
+        user_id=user.id if user else None,
+        farmer_name=farmer_label,
+        district=slot.hub,
+        quantity_mt=round(payload.quantity_mt, 2),
+        status="confirmed",
+    )
+    db.add(booking)
+    db.commit()
+    db.refresh(slot)
+    db.refresh(booking)
+
+    new_remaining = round(max(0.0, slot.capacity_mt - slot.booked_mt), 1)
     return {
         "confirmed": True,
-        "slot_id": slot["id"],
-        "facility": slot["facility"],
-        "remaining_mt": round(slot["capacity_mt"] - slot["booked_mt"], 1),
-        "message": f"Reserved {payload.quantity_mt} MT at {slot['facility']} ({slot['day']}, {slot['window']}).",
+        "booking_id": booking.id,
+        "slot_id": slot.slot_code,
+        "facility": slot.facility,
+        "booked_mt": round(slot.booked_mt, 1),
+        "capacity_mt": round(slot.capacity_mt, 1),
+        "remaining_mt": new_remaining,
+        "message": f"Reserved {payload.quantity_mt} MT at {slot.facility} ({slot.day}, {slot.window}).",
     }
 
 
