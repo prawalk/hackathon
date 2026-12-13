@@ -634,7 +634,12 @@ class AIDiagnoseRequest(BaseModel):
 
 
 # [GROUP 5: AUTHENTICATION ENDPOINTS]
-# Contribution: Exposes user registration, credential sign-in, and JWT current-user validation endpoints.
+# Contribution: Exposes health check, user registration, credential sign-in, and JWT validation endpoints.
+
+@api_router.get("/health")
+def health_check():
+    return {"ok": True, "service": "agripulse"}
+
 
 @api_router.post("/auth/register")
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):

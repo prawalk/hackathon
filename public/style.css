@@ -1155,6 +1155,17 @@ body {
   border-bottom-color: var(--emerald);
 }
 
+.auth-error {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--red-soft);
+  color: var(--red);
+  border: 1px solid var(--red);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
 .toast {
   position: fixed;
   bottom: 24px;

@@ -6,6 +6,7 @@
   const TOKEN_KEY = 'agripulse_jwt_token';
   const USER_KEY = 'agripulse_user_profile';
   const THEME_KEY = 'agripulse_theme';
+  const LOCAL_USERS_KEY = 'agripulse_local_accounts';
 
   const CROP_PHOTOS = {
     'Paddy (Rice)':
@@ -231,7 +232,7 @@
 
   async function apiFetch(url, options = {}) {
     const headers = Object.assign({}, options.headers || {});
-    if (state.token) {
+    if (state.token && !state.token.startsWith('local-jwt-')) {
       headers.Authorization = 'Bearer ' + state.token;
     }
     if (options.body) {
@@ -240,7 +241,10 @@
     const res = await fetch(url, { ...options, headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.detail || 'API error ' + res.status);
+      const err = new Error(data.detail || 'API error ' + res.status);
+      err.status = res.status;
+      err.hasFastApiJson = Boolean(data && typeof data.detail !== 'undefined');
+      throw err;
     }
     return data;
   }
@@ -328,9 +332,73 @@
       : 'Create Seller Account';
   }
 
+  function showAuthError(msg) {
+    const box = document.getElementById('authErrorBox');
+    if (!box) return;
+    box.textContent = msg;
+    box.classList.remove('hidden');
+  }
+
+  function clearAuthError() {
+    const box = document.getElementById('authErrorBox');
+    if (!box) return;
+    box.textContent = '';
+    box.classList.add('hidden');
+  }
+
+  function isStaticServerMissingApi(err) {
+    if (!err) return false;
+    if (err.hasFastApiJson) return false;
+    return !err.status || err.status === 404 || err.status === 405;
+  }
+
+  function getLocalAccounts() {
+    try {
+      return JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || '[]');
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function registerLocalAccount(payload) {
+    const accounts = getLocalAccounts();
+    const emailClean = payload.email.trim().toLowerCase();
+    if (accounts.some((u) => u.email === emailClean)) {
+      throw new Error('Email is already registered.');
+    }
+    const newUser = {
+      id: Date.now(),
+      full_name: payload.full_name.trim(),
+      organization_name:
+        (payload.organization_name || '').trim() ||
+        payload.full_name.trim() + ' (' + payload.role + ')',
+      email: emailClean,
+      password: payload.password,
+      role: payload.role,
+      district: payload.district,
+      phone: (payload.phone || '').trim() || '+977-9800000000',
+    };
+    accounts.push(newUser);
+    localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(accounts));
+    const { password: _pw, ...safeUser } = newUser;
+    return { access_token: 'local-jwt-' + newUser.id, user: safeUser };
+  }
+
+  function loginLocalAccount(email, password) {
+    const accounts = getLocalAccounts();
+    const emailClean = email.trim().toLowerCase();
+    const match = accounts.find((u) => u.email === emailClean && u.password === password);
+    if (!match) {
+      throw new Error('Invalid email or password. Please register an account first.');
+    }
+    const { password: _pw, ...safeUser } = match;
+    return { access_token: 'local-jwt-' + match.id, user: safeUser };
+  }
+
   function openAuthModal(defaultTab = 'login', defaultRole = 'farmer') {
     const modal = document.getElementById('authModal');
     modal.classList.remove('hidden');
+    clearAuthError();
 
     const isReg = defaultTab === 'register';
     document.getElementById('tabSignIn').classList.toggle('active', !isReg);
@@ -414,6 +482,22 @@
     if (!state.token) {
       localStorage.removeItem(USER_KEY);
       state.user = null;
+      return;
+    }
+    if (state.token.startsWith('local-jwt-')) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+        if (saved && saved.email && saved.role) {
+          state.user = saved;
+          return;
+        }
+      } catch (_e) {
+        // fall through and clear
+      }
+      state.token = null;
+      state.user = null;
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
       return;
     }
     try {
@@ -1171,6 +1255,7 @@
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      clearAuthError();
       const email = document.getElementById('loginEmail').value;
       const password = document.getElementById('loginPassword').value;
       try {
@@ -1181,12 +1266,26 @@
         setSignedInSession(data.access_token, data.user);
         showToast('Signed in as ' + data.user.full_name + '.');
       } catch (err) {
+        if (isStaticServerMissingApi(err)) {
+          try {
+            const localData = loginLocalAccount(email, password);
+            setSignedInSession(localData.access_token, localData.user);
+            showToast('Signed in as ' + localData.user.full_name + '.');
+            return;
+          } catch (localErr) {
+            showAuthError(localErr.message);
+            showToast(localErr.message);
+            return;
+          }
+        }
+        showAuthError(err.message);
         showToast(err.message);
       }
     });
 
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      clearAuthError();
       const payload = {
         role: document.getElementById('regRole').value,
         district: document.getElementById('regDistrict').value,
@@ -1204,6 +1303,19 @@
         setSignedInSession(data.access_token, data.user);
         showToast('Account registered and signed in as ' + data.user.full_name + '.');
       } catch (err) {
+        if (isStaticServerMissingApi(err)) {
+          try {
+            const localData = registerLocalAccount(payload);
+            setSignedInSession(localData.access_token, localData.user);
+            showToast('Account registered and signed in as ' + localData.user.full_name + '.');
+            return;
+          } catch (localErr) {
+            showAuthError(localErr.message);
+            showToast(localErr.message);
+            return;
+          }
+        }
+        showAuthError(err.message);
         showToast(err.message);
       }
     });
